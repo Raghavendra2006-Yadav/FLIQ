@@ -1,0 +1,403 @@
+let P,sel=null,page=0,tab='Templates',category='All',query='',guides=true,pan=false,zoom=0,sw=0,sh=0,historyBack=[],historyNext=[],snapshot='',drag,mode,db,saveTimer,ready=false,redraw,uploads=[],busy=false
+const board=$('#board'),scrollBox=$('#scroll'),stage=$('#stage'),panel=$('#panel'),space=$('#space'),get=()=>P.layers.find(o=>o.id===sel),can=()=>document.createElement('canvas')
+const num=i=>String(i+1).padStart(2,'0'), panelOpen=()=>!document.body.classList.contains('closed')
+const openDB=()=>new Promise((yes,no)=>{let q=indexedDB.open('fliq-studio',1);q.onupgradeneeded=()=>q.result.createObjectStore('files');q.onsuccess=()=>yes(q.result);q.onerror=no})
+function data(action,id,val){return new Promise((yes,no)=>{let tx=db.transaction('files',action=='get'?'readonly':'readwrite'),s=tx.objectStore('files'),q=action=='get'?s.get(id):action=='put'?s.put(val,id):s.delete(id);tx.oncomplete=()=>yes(q.result);tx.onabort=()=>no(tx.error)})}
+function status(ok){$('#saved').innerHTML=icon(ok?'cloud':'help');$('#saved').title=ok?'Saved in this browser':'Local save unavailable. Use Download project.'}
+async function save(){try{await data('put','current',{P,uploads});status(true)}catch{status(false)}}
+function commit(rebuild=false,side=false){
+let v=JSON.stringify(P)
+if(v!=snapshot){if(snapshot){historyBack.push(snapshot);if(historyBack.length>70)historyBack.shift()}snapshot=v;historyNext=[];save()}
+refresh(rebuild,side)
+}
+function undo(forward=false){
+let stack=forward?historyNext:historyBack;if(!stack.length)return
+;(forward?historyBack:historyNext).push(snapshot);snapshot=stack.pop();P=JSON.parse(snapshot);sel=null;zoom=0;save();if(tab=='Edit')tab='Templates';refresh(true,true)
+}
+function refresh(rebuild=false,side=false){
+page=clamp(page,0,P.n-1)
+$('#title').textContent=P.name;$('#undo').disabled=!historyBack.length;$('#redo').disabled=!historyNext.length
+$('#ratio').innerHTML=icon('portrait')+ratios[P.ratio]+icon('down');$('#slides').innerHTML=icon('slides')+P.n+' slide'+(P.n>1?'s':'')+icon('down')
+if(rebuild)build();else paint()
+quick();if(side&&panelOpen())sidePanel()
+}
+function build(){
+board.innerHTML=Array.from({length:P.n},(_,j)=>'<canvas data-index="'+j+'"></canvas><div class="page" style="width:'+100/P.n+'%;left:'+100*j/P.n+'%"><span>'+num(j)+'</span>'+btn('page:'+j,'','more','','Slide '+(j+1)+' options')+'</div>'+(guides&&j?'<div class="line" style="left:'+100*j/P.n+'%"></div>':'')).join('')+'<div id="selection" hidden>'+[[0,0],[1,0],[1,1],[0,1]].map(([x,y])=>'<div class="handle" data-x="'+x+'" data-y="'+y+'" style="left:'+100*x+'%;top:'+100*y+'%;cursor:'+(x==y?'nwse':'nesw')+'-resize"></div>').join('')+'</div>'
+layout()
+}
+function layout(keep=false){
+if(!P||!$('#selection'))return
+let W=stage.clientWidth,Y=stage.clientHeight,pad=mobile()?17:Math.min(54,W*.05),u=mobile()&&W<550?1:3
+let fit=Math.min((W-2*pad)/Math.min(u,P.n),(Y-52)*1000/H(P)),old=sw
+sw=Math.max(38,Math.round(zoom?zoom*10.8:fit));sh=sw*H(P)/1000
+let w=sw*P.n,left=Math.max(pad,(W-w)/2),top=Math.max(37,(Y-sh)/2+10)
+Object.assign(space.style,{width:(w+left*2)+'px',height:(sh+top+14)+'px'})
+Object.assign(board.style,{left:left+'px',top:top+'px',width:w+'px',height:sh+'px'})
+$('#percent').textContent=Math.round(sw/10.8)+'%'
+if(!keep||old!=sw){scrollBox.scrollLeft=left+(page+.5)*sw-W/2;scrollBox.scrollTop=top+sh/2-Y/2}
+paint()
+}
+function paint(){cancelAnimationFrame(redraw);redraw=requestAnimationFrame(()=>{
+let size=Math.round(clamp(sw*(devicePixelRatio||1)*1.35,320,P.n>10?650:1250))
+$$('#board canvas').forEach((c,i)=>render(c,P,i,size));selection()
+})}
+function selection(){
+let el=$('#selection'),o=get();if(!el)return
+el.hidden=!o||pan;if(el.hidden)return
+let g=geom(o,P),s=sw/1000
+Object.assign(el.style,{left:(g.x-g.w/2)*s+'px',top:(g.y-g.h/2)*s+'px',width:g.w*s+'px',height:g.h*s+'px',transform:'rotate('+o.angle+'deg)'})
+}
+function quick(){
+let o=get()
+$('#quick').innerHTML=o?(o.locked?btn('lock','Unlock','unlock'):((o.kind=='photo'?btn('replace','Replace','photos')+sep:'')+btn('Edit',o.kind=='photo'?'Adjust':'Edit',o.kind=='photo'?'adjust':'edit')+sep+btn('copy','','copy','','Duplicate')+btn('delete','','trash','','Delete')))+btn('clear','','close','','Deselect'):btn('fill','Add photos','photos')+sep+btn('shuffle','Shuffle','shuffle')+sep+btn('addPage','Add slide','plus')
+$$('.toolgroup button').forEach((b,j)=>b.classList.toggle('active',!!j==pan));stage.classList.toggle('panning',pan)
+}
+const previewCache={}
+function tplList(){
+let list=$('#tplList');list.innerHTML=category=='Grid'&&!query?btn('customGrid','Make your own grid','templates','outline gridButton'):''
+covers.forEach(([name,cat],i)=>{
+if((category!='All'&&cat!=category)||!(name+' '+cat).toLowerCase().includes(query.toLowerCase().trim()))return
+let el=document.createElement('button');el.dataset.act='template:'+i;el.className='card'+(P.template===i?' active':'')
+if(!previewCache[i]){let tmp=design(i);previewCache[i]=render(can(),tmp,0,300)}
+el.append(previewCache[i],name);list.append(el)})
+if(!list.children.length)list.innerHTML='<p>No matches</p>'+btn('resetSearch','Show all')
+}
+function sidePanel(){
+if(tab=='Edit'&&!get())tab='Templates'
+let o=get(),t=tab=='Edit'?'Edit '+o.kind:tab
+$$('nav button').forEach(b=>b.classList.toggle('active',panelOpen()&&b.dataset.act==tab))
+$('#panelhead').innerHTML='<span>'+esc(t)+'</span>'+btn('collapse','',mobile()?'close':'collapse','','Close panel')
+panel.scrollTop=0
+if(tab=='Templates'){
+panel.innerHTML='<div class="search">'+icon('search')+'<input type="search" placeholder="Search templates" aria-label="Search templates" value="'+esc(query)+'"></div><div class="chips">'+['All','Travel','Film','Minimal','Grid'].map(c=>btn('cat:'+c,c,'','chip'+(category==c?' active':''))).join('')+'</div><div class="grid" id="tplList"></div>'
+$('.search input').oninput=e=>{query=e.target.value;tplList()}
+$('.chips').onwheel=e=>{if(e.deltaY){e.preventDefault();e.currentTarget.scrollLeft+=e.deltaY}}
+$('.chip.active')?.scrollIntoView({block:'nearest',inline:'nearest'});tplList()
+}else if(tab=='Photos'){
+panel.innerHTML=btn('fill','Upload photos','upload','primary wide')+'<p>Choose several photos to fill your frames in order. Tap a photo below to '+(o?.kind=='photo'?'replace the selection.':'add a layer.')+'</p>'+btn('addPhoto','Add as new layer','plus','outline wide')+'<h3>Your photos</h3><div id="mine" class="grid"></div><h3>Sample photos</h3><div id="samples" class="grid"></div>'
+if(!uploads.length)$('#mine').innerHTML='<span class="hint" style="grid-column:span 2">Your photos stay in this browser.</span>'
+for(let id of [...uploads,...Array.from({length:15},(_,i)=>i)]){if(!media[id])continue;let b=document.createElement('button');b.className='card mini';b.dataset.act='place:'+id;b.title='Use photo';let im=new Image();im.src=thumb(id);b.append(im);$(typeof id=='number'?'#samples':'#mine').append(b)}
+}else if(tab=='Text'){
+panel.innerHTML=btn('newText:0','Add text','plus','primary wide')+'<h3>Text styles</h3><div class="stack">'+['Your headline','New Chapter','Dear diary','In the moment','WEEKEND','Classic Serif','A POSTCARD','Simplicity'].map((s,i)=>'<button class="wide soft" style="font: 26px '+fonts[i]+';padding:16px 0" data-act="newText:'+i+'">'+s+'</button>').join('')+'</div>'
+}else if(tab=='Elements'){
+panel.innerHTML='<h3>Stickers & shapes</h3><div class="stickers">'+['Heart','Star','Stamp','Sun','Arrow','Tape','Wave','Circle','Ring','Frame','Square','Film'].map((a,i)=>btn('shape:'+a,['♡','★','✉','☼','⤵','▰','≋','●','○','□','■','▥'][i],'','',a)).join('')+'</div><h3>Emoji</h3><div class="stickers">'+[...'🍋🌴🌊🌞🌸🌈🍓🌻🌺🍒🐚🌵🦋📷🔥🌙🌎🧡🍕🎞🪩🌷🫶🎧'].map(a=>btn('emoji:'+a,a)).join('')+'</div>'
+}else if(tab=='Background'){
+panel.innerHTML='<p>Canvas color shows through gaps between layers.</p>'+colorUI(P.bg,'bg')+'<h3>Photo layouts</h3>'+btn('customGrid','Custom grid','templates','soft wide gridButton')+btn('blank','Start blank','plus','outline wide')+'<div class="stack" style="margin-top:10px">'+[10,11,15,9,17].map(i=>btn('template:'+i,covers[i][0],'templates','wide soft')).join('')+'</div>'
+}else if(tab=='Layers'){
+panel.innerHTML='<p>Choose a layer to edit it. The front layer is first.</p>'+[...P.layers].reverse().map((a,i)=>'<div class="item '+(sel===a.id?'active':'')+'"><button data-act="layer:'+a.id+'">'+(a.kind=='photo'?'<img alt="" src="'+thumb(a.src)+'">':icon(a.kind=='text'?'text':'elements'))+'<span>'+esc(a.text||a.shape||'Photo '+(P.layers.length-i))+'</span></button>'+btn('visibility:'+a.id,'',a.hidden?'plus':'eye','',a.hidden?'Show':'Hide')+btn('lock:'+a.id,'',a.locked?'lock':'unlock','',a.locked?'Unlock':'Lock')+'</div>').join('')
+if(!P.layers.length)panel.innerHTML='<p>Add a photo or text to create a layer.</p>'
+}else editPanel(o)
+}
+const thumbs={}
+function thumb(id){if(!media[id])return '';if(!thumbs[id]){let c=can(),im=media[id];c.width=280;c.height=clamp(280*im.height/im.width,60,450);c.getContext('2d').drawImage(im,0,0,c.width,c.height);thumbs[id]=c.toDataURL('image/jpeg',.84)}return thumbs[id]}
+function colorUI(color,prop='color'){return '<div class="row"><span class="hint">Custom color</span><input type="color" data-prop="'+prop+'" value="'+color+'"></div><div class="swatches">'+['#ffffff','#151516','#fff8e8','#e7ddd0','#f3b5c2','#f6573f','#ff8a4e','#f9d060','#cedba1','#39765c','#a5deec','#2258ac','#b59bdc','#7d4741'].map(c=>'<button title="'+c+'" data-act="color:'+c+'" style="background:'+c+'"></button>').join('')+'</div>'}
+function range(o,key,name,min=0,max=100){return '<label>'+name+'<output>'+Math.round(o[key])+'</output><input type="range" data-prop="'+key+'" min="'+min+'" max="'+max+'" value="'+o[key]+'"></label>'}
+function editPanel(o){
+if(o.locked){panel.innerHTML=btn('lock','Unlock layer','unlock','wide soft');return}
+let s=''
+if(o.kind=='photo'){
+s=btn('replace','Replace photo','photos','primary wide')+'<h3>Crop</h3>'+range(o,'zoom','Zoom',100,500)+range(o,'px','Left / right',-100,100)+range(o,'py','Up / down',-100,100)+'<div class="row fill">'+btn('flip','Mirror','','soft')+btn('pano','Panorama','','soft')+'</div><h3>Filters</h3><div class="grid" style="grid-template-columns:repeat(3,1fr)">'+Object.keys(looks).map(k=>'<button class="card '+(k==o.look?'active':'')+'" data-act="look:'+k+'"><img style="aspect-ratio:1;filter:'+looks[k]+'" src="'+thumb(o.src)+'">'+k+'</button>').join('')+'</div><h3>Light & color</h3>'+range(o,'light','Brightness',20,180)+range(o,'sat','Saturation',0,200)+range(o,'contrast','Contrast',20,180)+btn('resetPhoto','Reset edits','','wide soft')+'<h3>Frame</h3><div class="row fill">'+btn('polaroid',o.polaroid?'Remove print':'Instant print','','soft')+btn('torn',o.torn?'Clean edge':'Tear edges','','soft')+'</div>'+range(o,'radius','Corners',0,500)+range(o,'border','Border',0,100)
+}else if(o.kind=='text'){
+s='<div class="stack"><textarea data-prop="text" maxlength="500" placeholder="Type a caption">'+esc(o.text)+'</textarea><select data-prop="font">'+options(fontNames,o.font)+'</select><div class="row fill">'+btn('bold',o.bold?'Regular':'Bold','','soft')+btn('shadow',o.shadow?'No shadow':'Shadow','','soft')+'</div></div>'+range(o,'h','Text size',18,1100)+colorUI(o.color)
+}else s=colorUI(o.color)
+s+='<h3>Transform</h3>'+range(o,'angle','Rotation',-180,180)+range(o,'alpha','Opacity')+range(o,'w','Width',35,Math.max(1500,o.w,P.n*1000))+(o.kind=='text'?'':range(o,'h','Height',35,1900))+'<div class="row fill">'+btn('back','Backward','','soft')+btn('front','Forward','','soft')+'</div><div class="row fill">'+btn('lock','','lock','soft')+btn('copy','','copy','soft')+btn('delete','','trash','soft')+'</div>'
+panel.innerHTML=s
+}
+function openTab(t){tab=t;document.body.classList.remove('closed');sidePanel();layout(true)}
+function collapse(){document.body.classList.add('closed');$$('nav button').forEach(b=>b.classList.remove('active'));layout(true)}
+function clear(){sel=null;if(tab=='Edit'){tab='Templates';if(mobile())collapse();sidePanel()}if(tab=='Layers')sidePanel();quick();selection()}
+panel.oninput=e=>{
+let k=e.target.dataset.prop;if(!k)return
+let v=['color','text','bg'].includes(k)?e.target.value:Number(e.target.value),o=k=='bg'?P:get();if(!o)return
+o[k]=v;if(e.target.type=='range')e.target.previousElementSibling.textContent=v
+paint()
+}
+panel.onchange=e=>{if(e.target.dataset.prop)commit()}
+
+function hit(x,y){
+for(let o of [...P.layers].reverse()){
+if(o.hidden||o.locked)continue
+let g=geom(o,P),dx=x-g.x,dy=y-g.y
+if(Math.abs(dx*Math.cos(g.r)+dy*Math.sin(g.r))<=g.w/2&&Math.abs(dy*Math.cos(g.r)-dx*Math.sin(g.r))<=g.h/2)return o
+}}
+function pos(e){let r=board.getBoundingClientRect();return [(e.clientX-r.left)*1000/sw,(e.clientY-r.top)*1000/sw]}
+function focusPage(j){page=clamp(j,0,P.n-1);scrollBox.scrollTo({left:board.offsetLeft+(page+.5)*sw-stage.clientWidth/2,behavior:'smooth'})}
+let lastTap=0,lastSel
+stage.onpointerdown=e=>{
+if(e.target.closest('.page')||!ready||drag||e.button>1)return
+let [x,y]=pos(e),handle=e.target.closest('.handle'),o=handle?get():hit(x,y)
+if(x>=0&&x<1000*P.n)page=Math.floor(x/1000)
+let isPan=pan||e.button==1||(!handle&&(!o||e.pointerType=='touch'&&o.id!==sel)&&sw*P.n>stage.clientWidth&&e.pointerType=='touch')
+if(!board.contains(e.target)&&!isPan){clear();return}
+if(!isPan&&!o){clear();return}
+if(!isPan){sel=o.id;quick();selection();if(tab=='Edit'||tab=='Layers')sidePanel()}
+drag={pointer:e.pointerId,startX:e.clientX,startY:e.clientY,handle,pan:isPan,o,base:{...o},sx:scrollBox.scrollLeft,sy:scrollBox.scrollTop}
+stage.setPointerCapture(e.pointerId)
+}
+stage.onpointermove=e=>{
+if(!drag){if(!pan&&e.target.tagName=='CANVAS'){let a=hit(...pos(e));e.target.style.cursor=a?(a.id==sel?'move':'pointer'):'default'}return}
+if(e.pointerId!==drag.pointer)return
+let d=drag,dx=e.clientX-d.startX,dy=e.clientY-d.startY
+if(!d.moved&&Math.hypot(dx,dy)<4)return
+d.moved=true
+if(d.pan){scrollBox.scrollLeft=d.sx-dx;scrollBox.scrollTop=d.sy-dy;return}
+let o=d.o,b=d.base;dx*=1000/sw;dy*=1000/sw
+if(d.handle){
+let g=geom(b,P),u=+d.handle.dataset.x*2-1,v=+d.handle.dataset.y*2-1
+let factor=clamp(1+2*((dx*Math.cos(g.r)+dy*Math.sin(g.r))*u*g.w+(dy*Math.cos(g.r)-dx*Math.sin(g.r))*v*g.h)/(g.w*g.w+g.h*g.h),40/Math.min(b.w,b.h),Math.min(4500/b.h,22000/b.w))
+o.w=b.w*factor;o.h=b.h*factor
+if(o.kind!='text'){o.x=b.x+(b.w-o.w)/2;o.y=b.y+(b.h-o.h)/2}
+}else{
+let tx=o.kind=='text'?0:o.w/2,ty=o.kind=='text'?0:o.h/2
+let x=b.x+tx+dx,y=b.y+ty+dy*1250/H(P),snap=5*1000/sw
+if(guides&&!e.altKey){if(Math.abs(y-625)<snap)y=625;if(Math.abs(x-Math.round(x/500)*500)<snap)x=Math.round(x/500)*500}
+o.x=clamp(x,0,P.n*1000)-tx;o.y=clamp(y,0,1250)-ty
+}
+paint()
+}
+function endDrag(e){
+if(!drag||drag.pointer!=e.pointerId)return
+let d=drag;drag=null
+if(d.moved){if(!d.pan)commit(false,tab=='Edit');return}
+if(!d.o||pan){if(!pan)clear();return}
+sel=d.o.id;quick();selection()
+let now=performance.now()
+if(lastSel==sel&&now-lastTap<420){if(d.o.kind=='photo')pick('replace');else openTab('Edit');lastTap=0}
+else{lastTap=now;lastSel=sel;if(!mobile()||panelOpen()&&tab=='Edit')openTab('Edit')}
+}
+scrollBox.addEventListener('scroll',()=>{if(!drag&&sw*P.n>stage.clientWidth)page=clamp(Math.floor((scrollBox.scrollLeft+stage.clientWidth/2-board.offsetLeft)/sw),0,P.n-1)})
+stage.onpointerup=endDrag;stage.onpointercancel=endDrag
+function setZoom(v){zoom=v?clamp(v,4,200):0;layout()}
+stage.addEventListener('wheel',e=>{if(e.ctrlKey||e.metaKey){e.preventDefault();setZoom(sw/10.8*(e.deltaY>0?.85:1.15))}else if(Math.abs(e.deltaY)>Math.abs(e.deltaX)&&scrollBox.scrollWidth>stage.clientWidth&&scrollBox.scrollHeight<=stage.clientHeight){e.preventDefault();scrollBox.scrollLeft+=e.deltaY}},{passive:false})
+function add(o,edit=false){P.layers.push(o);sel=o.id;pan=false;commit();if(edit){openTab('Edit');if(o.kind=='text')$('textarea')?.select()}else if(mobile())collapse();else if(tab=='Edit'||tab=='Layers')sidePanel();focusPage(page)}
+function photos(){return P.layers.filter(a=>a.kind=='photo'&&!a.locked&&!a.hidden).sort((a,b)=>a.x-b.x||a.y-b.y)}
+function replace(o,src){o.src=src;o.px=o.py=0;o.zoom=100}
+function applyTemplate(i){
+let a=photos().map(o=>o.src).filter(id=>String(id).startsWith('u'))
+let old=P;P=design(i,old.ratio);if(i==-1)a=[];if(a.length){P.name=old.name;photos().forEach((o,j)=>replace(o,a[j%a.length]))}
+sel=null;page=0;zoom=0;pan=false;tab='Templates';if(mobile())collapse();commit(true,true)
+}
+function pick(m){mode=m;let u=$('#upload');u.multiple=m!='replace';u.value='';u.click()}
+function imageBlob(c,mime='image/jpeg',quality=.96){return new Promise((yes,no)=>c.toBlob(b=>b?yes(b):no(new Error('Image could not be encoded')),mime,quality))}
+async function importPhotos(files,how){
+if(busy)return
+busy=true;let ids=[],target=get(),fails=0
+try{
+let list=Array.from(files).slice(0,40)
+for(let [j,f] of list.entries()){
+let src=URL.createObjectURL(f)
+try{
+toast('Opening photo '+(j+1)+' of '+list.length)
+let im=await loadImage(src),max=list.length>15?1800:3000,r=Math.min(1,max/Math.max(im.width,im.height)),c=can()
+c.width=Math.max(1,Math.round(im.width*r));c.height=Math.max(1,Math.round(im.height*r));c.getContext('2d').drawImage(im,0,0,c.width,c.height)
+let id='u'+crypto.randomUUID(),blob=await imageBlob(c,f.type=='image/png'||f.type=='image/webp'?'image/png':'image/jpeg')
+media[id]=c;uploads.unshift(id);ids.push(id)
+try{await data('put',id,blob)}catch{status(false)}
+}catch{fails++}finally{URL.revokeObjectURL(src)}
+}
+if(!ids.length){toast('Could not open the photos. Try JPG, PNG or WebP.');return}
+let slots=photos()
+if(how=='replace'&&target?.kind=='photo'&&!target.locked){replace(target,ids.shift());sel=target.id}
+if(how=='fill'&&slots.length){
+if(ids.length===1&&target?.kind=='photo'&&!target.locked)replace(target,ids.shift())
+else for(let o of slots){if(!ids.length)break;replace(o,ids.shift())}
+}
+let over=0
+for(let id of ids){
+let empty=P.layers.length===0||!P.layers.some(o=>Math.floor(geom(o,P).x/1000)==page&&o.kind=='photo')
+let o
+if(how=='add'){o=photo(id,page*1000+130+over*24,212+over*22,720,820);over=(over+1)%5}
+else if(empty)o=photo(id,page*1000,0,1000,1250)
+else if(P.n<20){page=P.n++;o=photo(id,page*1000,0,1000,1250)}
+else continue
+P.layers.push(o);sel=o.id
+}
+pan=false;commit(true,true);await save();if(mobile())collapse()
+toast(fails?fails+' file(s) could not be opened':list.length+' photo'+(list.length==1?'':'s')+' added to Photos')
+}finally{busy=false}
+}
+$('#upload').onchange=e=>importPhotos(e.target.files,mode)
+document.addEventListener('paste',e=>{if(!dialog.open&&e.clipboardData.files.length)importPhotos(e.clipboardData.files,get()?.kind=='photo'?'replace':'add')})
+document.ondragover=e=>e.preventDefault()
+document.ondrop=e=>{e.preventDefault();if(!dialog.open&&e.dataTransfer.files.length){let a=hit(...pos(e));if(a?.kind=='photo')sel=a.id;importPhotos(e.dataTransfer.files,a?.kind=='photo'&&e.dataTransfer.files.length==1?'replace':'fill')}}
+function slideEdit(cmd,j){
+if(cmd=='removePage'&&P.n==1)return toast('Keep at least one slide')
+if(cmd!='removePage'&&P.n>=20)return toast('Maximum of 20 slides')
+let center=o=>Math.floor(geom(o,P).x/1000)
+if(cmd=='removePage'){
+P.layers=P.layers.filter(o=>center(o)!=j);for(let o of P.layers)if(center(o)>j)o.x-=1000;P.n--;page=Math.min(j,P.n-1)
+}else{
+let at=cmd=='addPage'?P.n:j+1,items=cmd=='dupePage'?P.layers.filter(o=>center(o)==j).map(o=>({...o,x:o.x+1000,id:nextId++})):[]
+P.layers.forEach(o=>{if(center(o)>=at)o.x+=1000});P.layers.push(...items);P.n++;page=at
+}
+sel=null;zoom=0;commit(true,true);if(mobile())collapse();focusPage(page)
+}
+function preview(j=0){
+modal('Carousel preview','<div id="view" style="width:min(100%,'+Math.floor(innerHeight*.65*1000/H(P))+'px)"></div><div class="row">'+btn('prev','','left','','Previous slide')+'<span id="count"></span>'+btn('next','','right','','Next slide')+'</div>')
+let v=$('#view')
+for(let i=0;i<P.n;i++)v.append(render(can(),P,i,Math.min(P.n>10?540:900,1080)))
+v.onscroll=()=>{let k=Math.round(v.scrollLeft/v.clientWidth);$('#count').textContent=(k+1)+' / '+P.n;$('[data-act=prev]').disabled=k==0;$('[data-act=next]').disabled=k==P.n-1}
+v.scrollLeft=j*v.clientWidth;v.onscroll()
+}
+function exportModal(){
+modal('Export carousel','<p>'+P.n+' slide'+(P.n==1?'':'s')+' · 1080 × '+heights[P.ratio]+' px each · No watermark</p><div class="stack"><select id="format" aria-label="Image format"><option value="jpeg">JPG · High quality</option><option value="png">PNG · Lossless</option></select><select id="extent" aria-label="Slides">'+(P.n>1?'<option value="all">All slides in order (.zip)</option>':'')+Array.from({length:P.n},(_,j)=>'<option value="'+j+'">Slide '+num(j)+'</option>').join('')+(P.n>1&&P.n<=12?'<option value="strip">Full panorama · '+P.n*1080+' px wide</option>':'')+'</select>'+btn('download','Download','download','primary wide')+(navigator.canShare?btn('share','Share images','upload','outline wide'):'')+'<p id="progress"></p></div>')
+}
+const nameBase=()=>P.name.replace(/[^\p{L}\p{N} _-]/gu,'').trim()||'FLIQ'
+function download(blob,name){let url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}
+function crc32(bytes){
+let v=0xffffffff;for(let b of bytes){v^=b;for(let j=0;j<8;j++)v=(v>>>1)^((v&1)?0xedb88320:0)}
+return (v^0xffffffff)>>>0
+}
+async function zip(files){
+const data=[],central=[];let off=0,total=0
+function hdr(size,fields){let a=new Uint8Array(size),v=new DataView(a.buffer);for(let [n,x,len] of fields)v[len==4?'setUint32':'setUint16'](n,x,true);return a}
+for(let f of files){
+let bytes=new Uint8Array(await f.arrayBuffer()),name=new TextEncoder().encode(f.name),len=bytes.length,crc=crc32(bytes)
+let a=[[4,20],[6,2048],[12,33],[14,crc,4],[18,len,4],[22,len,4],[26,name.length]]
+data.push(hdr(30,[[0,0x04034b50,4],...a]),name,f)
+central.push(hdr(46,[[0,0x02014b50,4],[4,20],...a.map(([n,...r])=>[n+2,...r]),[42,off,4]]),name)
+off+=30+name.length+len;total+=46+name.length
+}
+return new Blob([...data,...central,hdr(22,[[0,0x06054b50,4],[8,files.length],[10,files.length],[12,total,4],[16,off,4]])],{type:'application/zip'})
+}
+async function exportFiles(share){
+let extent=$('#extent').value,type=$('#format').value,mime='image/'+type,ext=type=='jpeg'?'jpg':'png',base=nameBase(),files=[],msg=$('#progress')
+let buttons=$$('dialog button');buttons.forEach(b=>b.disabled=true)
+try{
+let indexes=extent=='all'?Array.from({length:P.n},(_,j)=>j):[Number(extent)||0]
+for(let i of indexes){
+msg.textContent='Rendering slide '+(i+1)+'…'
+let canvas=render(can(),P,i,1080,extent=='strip'?P.n:1),blob=await imageBlob(canvas,mime,.97)
+files.push(new File([blob],base+'-'+(extent=='strip'?'panorama':num(i))+'.'+ext,{type:mime}));canvas.width=1
+}
+if(share){if(!navigator.canShare({files}))throw Error('Share unavailable. Download the images instead.');await navigator.share({files})}
+else if(files.length==1)download(files[0],files[0].name)
+else download(await zip(files),base+'.zip')
+dialog.close();toast(share?'Images shared':'Export ready')
+}catch(e){msg.textContent=e.name=='AbortError'?'Share cancelled':e.message||'Try exporting individual slides.'}
+finally{buttons.forEach(b=>b.disabled=false)}
+}
+
+async function saveProject(){
+let photos={}
+for(let id of new Set(P.layers.filter(o=>o.kind=='photo'&&String(o.src).startsWith('u')).map(o=>o.src))){if(media[id])photos[id]=media[id].toDataURL('image/png')}
+download(new Blob([JSON.stringify({fliq:1,project:P,photos})],{type:'application/json'}),nameBase()+'.fliq')
+}
+$('#loadfile').onchange=async e=>{
+try{
+let raw=JSON.parse(await e.target.files[0].text()),p=raw.project
+if(raw.fliq!==1||!Array.isArray(p.layers)||p.layers.length>600||!Number.isInteger(p.n)||p.n<1||p.n>20||!Number.isInteger(p.ratio)||!ratios[p.ratio]||!/^#[\da-f]{6}$/i.test(p.bg)||typeof p.name!='string')throw Error()
+let map={}
+for(let o of p.layers){
+if(!['text','element','photo'].includes(o.kind)||!['x','y','w','h','angle','alpha'].every(k=>Number.isFinite(o[k])&&Math.abs(o[k])<100000)||o.w<=0||o.h<=0)throw Error()
+for(let [k,v] of Object.entries(o))if(!['boolean','number','string'].includes(typeof v)||typeof v=='string'&&k!='text'&&!/^[a-zA-Z0-9# -]{0,80}$/.test(v))throw Error()
+if(o.kind=='text'&&typeof o.text!='string')throw Error();if(o.kind=='photo'&&(!Object.hasOwn(looks,o.look)||!['px','py','zoom','radius','border','light','sat','contrast'].every(k=>Number.isFinite(o[k])&&Math.abs(o[k])<=5000)||o.zoom<=0||o.radius<0))throw Error()
+o.id=nextId++
+if(o.kind=='photo'){
+if(Number.isInteger(o.src)&&o.src>=0&&o.src<15)continue
+let src=raw.photos[o.src]
+if(!/^data:image\/(png|jpeg|webp);base64,/.test(src))throw Error()
+if(!map[o.src]){
+let im=await loadImage(src),c=can();c.width=im.width;c.height=im.height;c.getContext('2d').drawImage(im,0,0);let id='u'+crypto.randomUUID();map[o.src]=id;media[id]=c;uploads.push(id);try{await data('put',id,await imageBlob(c,'image/png'))}catch{}
+}o.src=map[o.src]
+}}
+P=p;page=0;zoom=0;sel=null;commit(true,true);toast('Project opened')
+}catch{toast('Choose a valid FLIQ project.')}
+}
+function act(action,el){
+let [a,b]=action.split(':'),i=Number(b),o=get()
+menu.hidden=true
+if(tabs.includes(a)){if(tab==a&&panelOpen())collapse();else openTab(a);return}
+switch(a){
+case 'file':popup(el,btn('rename','Rename','edit')+btn('blank','New blank project','plus')+btn('saveProject','Download project','download')+btn('openProject','Open project','upload')+btn('help','How to use FLIQ','help'));break
+case 'saveProject':saveProject();break
+case 'openProject':$('#loadfile').value='';$('#loadfile').click();break
+case 'rename':modal('Rename project','<input id="newName" maxlength="65" value="'+esc(P.name)+'"><div class="row">'+btn('dismiss','Cancel')+btn('saveName','Save','','primary')+'</div>');$('#newName').select();break
+case 'saveName':P.name=$('#newName').value.trim()||P.name;dialog.close();commit();break
+case 'blank':applyTemplate(-1);openTab('Photos');break
+case 'help':modal('Using FLIQ','<p><b>Start with a template</b> or create a blank project from the project menu. Use Add photos to fill frames from left to right. Extra pictures go on new slides, up to 20.</p><p><b>Tap a photo</b> to select it, then Adjust to crop and filter. Double-tap to replace it. Drag a corner to resize, or drag the photo across a slide boundary.</p><p><b>On a phone</b>, swipe on an unselected photo to scroll, or switch to the hand tool. The slide menu lets you jump to any slide.</p><p><b>Preview</b> your swipe, then export numbered images. Unzip them and select in order on Instagram.</p><p>Auto-save keeps one project in this browser. Download a project file before clearing browser storage or switching devices.</p>'+btn('dismiss','Got it','','primary wide'));break
+case 'undo':case 'redo':undo(a=='redo');break
+case 'dismiss':dialog.close();break
+case 'preview':preview();break
+case 'next':case 'prev':$('#view').scrollBy({left:$('#view').clientWidth*(a=='prev'?-1:1),behavior:'smooth'});break
+case 'export':exportModal();break
+case 'download':case 'share':exportFiles(a=='share');break
+case 'guides':guides=!guides;el.classList.toggle('on',guides);build();break
+case 'ratio':popup(el,ratios.map((r,j)=>btn('aspect:'+j,r,j==P.ratio?'check':'portrait',j==P.ratio?'active':'')).join(''));break
+case 'aspect':P.ratio=i;zoom=0;commit(true);break
+case 'slides':popup(el,btn('addPage','Add slide','plus')+btn('customGrid','Custom grid','templates')+Array.from({length:P.n},(_,j)=>btn('go:'+j,'Slide '+num(j),page==j?'check':'portrait')).join(''));break
+case 'customGrid':modal('Custom grid','<div class="row fill"><label>Columns<select id="cols">'+options([1,2,3,4,5],1)+'</select></label><label>Rows<select id="rows">'+options([1,2,3,4,5],1)+'</select></label></div><label>Gap<input id="gap" type="range" min="0" max="60" value="18"></label><div id="gridSample"></div><p>Applies to all slides. Your photos fill the grid in order. You can undo this change.</p>'+btn('applyGrid','Apply grid','','wide primary'))
+let sample=()=>{let c=+$('#cols').value+1,r=+$('#rows').value+1,g=+$('#gap').value;$('#gridSample').style.cssText='margin:15px auto;width:155px;height:185px;background:#eee;display:grid;grid-template-columns:repeat('+c+',1fr);gap:'+g*.155+'px;padding:'+g*.155+'px';$('#gridSample').innerHTML='<div style="background:#b4a59b"></div>'.repeat(c*r)}
+$('dialog input,dialog select').forEach(el=>el.oninput=sample);sample();break
+case 'applyGrid':{
+let c=+$('#cols').value+1,r=+$('#rows').value+1,g=+$('#gap').value,w=(1000-g*(c+1))/c,h=(1250-g*(r+1))/r,ids=photos().map(o=>o.src),custom=ids.filter(id=>String(id).startsWith('u'));if(custom.length)ids=custom
+if(!ids.length)ids=Array.from({length:15},(_,i)=>i)
+P.layers=[];P.template=-1
+for(let j=0;j<P.n;j++)for(let y=0;y<r;y++)for(let x=0;x<c;x++)P.layers.push(photo(ids[P.layers.length%ids.length],j*1000+g+x*(w+g),g+y*(h+g),w,h))
+sel=null;dialog.close();if(mobile())collapse();commit(true,true);break}
+case 'go':if(P.n*sw<=stage.clientWidth)setZoom(Math.min((stage.clientWidth-54)/10.8,(stage.clientHeight-60)/heights[P.ratio]*100));focusPage(i);break
+case 'page':popup(el,btn('view:'+i,'Preview slide','eye')+btn('insert:'+i,'Insert after','plus')+btn('dupePage:'+i,'Duplicate slide','copy')+btn('removePage:'+i,'Delete slide','trash'));break
+case 'addPage':case 'insert':case 'dupePage':case 'removePage':slideEdit(a,i);break
+case 'view':preview(i);break
+case 'fit':setZoom(0);break
+case 'minus':case 'plus':setZoom(sw/10.8*(a=='plus'?1.25:.8));break
+case 'zoom':popup(el,btn('fit','Fit canvas','fit')+[10,25,50,75,100,150,200].map(z=>btn('scale:'+z,z+'%')).join(''));break
+case 'scale':setZoom(i);break
+case 'fullscreen':if(document.fullscreenElement)document.exitFullscreen();else if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>toast('Fullscreen unavailable in this browser'));else if(panelOpen())collapse();else openTab(tab);break
+case 'pan':case 'pointer':pan=a=='pan';quick();selection();break
+case 'collapse':collapse();break
+case 'clear':clear();break
+case 'Edit':if(o)openTab('Edit');break
+case 'cat':category=b;$$('.chip').forEach(c=>c.classList.toggle('active',c.textContent==b));tplList();break
+case 'resetSearch':query='';category='All';sidePanel();break
+case 'template':applyTemplate(i);break
+case 'replace':case 'fill':case 'addPhoto':pick(a=='addPhoto'?'add':a);break
+case 'shuffle':{
+let list=photos();if(list.length<2)return toast('Add a second photo to shuffle')
+let ids=list.map(a=>a.src);for(let m=ids.length-1;m>0;m--){let j=Math.floor(Math.random()*m);[ids[m],ids[j]]=[ids[j],ids[m]]}
+list.forEach((a,j)=>replace(a,ids[j]));commit(false,true);break}
+case 'place':b=b.startsWith('u')?b:Number(b);if(o?.kind=='photo'&&!o.locked){replace(o,b);commit();if(mobile())collapse()}else add(photo(b,page*1000+129,215,742,820));break
+case 'newText':add(words('Your text',page*1000+500,625,800,157,i,P.bg=='#ffffff'?'#262628':'#ffffff'),true);break
+case 'shape':add(decor(b,page*1000+345,470,310,b=='Tape'?87:310,P.bg=='#ffffff'?'#fb774e':'#ffffff'));break
+case 'emoji':add(words(b,page*1000+500,625,290,225));break
+case 'layer':sel=i;pan=false;page=clamp(Math.floor(geom(get(),P).x/1000),0,P.n-1);focusPage(page);quick();selection();openTab('Edit');break
+case 'visibility':{let v=P.layers.find(x=>x.id==i);v.hidden=!v.hidden;if(v.hidden&&sel==v.id)sel=null;commit(false,true);break}
+case 'lock':{let v=b?P.layers.find(x=>x.id==i):o;v.locked=!v.locked;commit(false,true);break}
+case 'color':if(tab=='Background')P.bg=b;else if(o)o.color=b;panel.querySelector('input[type=color]').value=b;commit();break
+case 'look':o.look=b;$$('[data-act^="look:"]').forEach(el=>el.classList.toggle('active',el.dataset.act=='look:'+b));commit();break
+case 'resetPhoto':Object.assign(o,{zoom:100,px:0,py:0,light:100,sat:100,contrast:100,flip:false,look:'Original'});commit(false,true);break
+case 'pano':Object.assign(o,{x:0,y:0,w:P.n*1000,h:1250,angle:0,zoom:100,px:0,py:0,torn:false,polaroid:false,radius:0,border:0});P.layers=[...P.layers.filter(x=>x!=o),o];commit(false,true);break
+case 'flip':case 'bold':case 'shadow':case 'polaroid':case 'torn':{let y=panel.scrollTop;o[a]=!o[a];commit(false,true);panel.scrollTop=y;break}
+case 'copy':if(o&&!o.locked)add({...o,id:nextId++,x:o.x+40,y:o.y+40});break
+case 'delete':if(o&&!o.locked){P.layers=P.layers.filter(x=>x!=o);clear();commit(false,true)}break
+case 'front':case 'back':{let k=P.layers.indexOf(o),to=clamp(k+(a=='front'?1:-1),0,P.layers.length-1);P.layers.splice(k,1);P.layers.splice(to,0,o);commit();break}
+}}
+document.addEventListener('click',e=>{let b=e.target.closest('[data-act]');if(b&&!b.disabled&&ready)act(b.dataset.act,b)})
+document.addEventListener('keydown',e=>{
+if(!ready)return
+if(dialog.open){if($('#newName')&&e.key=='Enter')act('saveName');if($('#view')&&['ArrowLeft','ArrowRight'].includes(e.key))act(e.key=='ArrowLeft'?'prev':'next');return}
+if(e.target.matches('input,textarea,select'))return
+let cmd=e.ctrlKey||e.metaKey,key=e.key.toLowerCase()
+if(cmd&&['z','y','d','s'].includes(key)){e.preventDefault();act(key=='s'?'saveProject':key=='d'?'copy':key=='y'||e.shiftKey?'redo':'undo');return}
+if(cmd)return
+if(key=='escape'){menu.hidden=true;clear()}
+if(key=='backspace'||key=='delete'){e.preventDefault();act('delete')}
+if(key=='h'||key=='v')act(key=='h'?'pan':'pointer')
+if(key=='+'||key=='='||key=='-')act(key=='-'?'minus':'plus')
+let o=get();if(o&&!o.locked&&key.startsWith('arrow')){e.preventDefault();let d=e.shiftKey?10:1;o.x+=key=='arrowleft'?-d:key=='arrowright'?d:0;o.y+=key=='arrowup'?-d:key=='arrowdown'?d:0;commit()}
+})
+async function init(){
+if(mobile())collapse()
+await assets()
+try{
+db=await openDB();let item=await data('get','current')
+if(item){
+P=item.P;uploads=item.uploads;nextId=Math.max(1,...P.layers.map(x=>x.id))+1
+for(let id of uploads){let blob=await data('get',id);if(blob){let url=URL.createObjectURL(blob);media[id]=await loadImage(url);URL.revokeObjectURL(url)}}
+}
+}catch{status(false)}
+if(!P)P=design(0)
+ready=true;snapshot=JSON.stringify(P);refresh(true,true)
+new ResizeObserver(()=>layout(true)).observe(stage)
+}
+init().catch(e=>{console.error(e);toast('Could not start FLIQ. Reload the page to retry.')})
