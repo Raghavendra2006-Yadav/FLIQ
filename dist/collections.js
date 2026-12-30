@@ -129,3 +129,93 @@ function editorialDesign(index, ratio) {
   }
   return { name: covers[index][0], template: index, ratio, n: 3, bg, layers };
 }
+
+// 16 art directions × 4 cover systems × 12 different layout sequences.
+// Existing template indexes stay stable so that saved projects and favorites survive.
+const editionOffset = covers.length;
+const editions = [
+  ['Off duty', 'Photo dump', 'The weekend', 'Unfiltered', '#feecbe', '#422a22', 17, 2],
+  ['Daily log', 'Story', 'Lately', '24 HOURS', '#ef9f98', '#392029', 8, 11],
+  ['Monograph', 'Portfolio', 'Selected work', 'PHOTOGRAPHS', '#f3f1ec', '#111110', 11, 6],
+  ['Late summer', 'Seasonal', 'SUMMER', 'UNDER THE SUN', '#f4e945', '#163d32', 9, 0],
+  ['Powder', 'Outdoor', 'Elevation', 'FIELD REPORT', '#dee9e3', '#1a3a38', 16, 9],
+  ['In rotation', 'Trending', 'On repeat', 'CURRENT MOOD', '#d9fc59', '#1d1527', 10, 13],
+  ['Slow rituals', 'Wellness', 'Breathe', 'SLOW MORNINGS', '#e5e6d2', '#525a39', 12, 10],
+  ['Dew', 'Beauty', 'Skin notes', 'THE ROUTINE', '#fde2db', '#802a3d', 8, 6],
+  ['New drop', 'Campaign', 'JUST IN', 'THE COLLECTION', '#ff4d31', '#1b120d', 9, 8],
+  ['Spaces', 'Business', 'Open house', 'PROPERTY TOUR', '#f7f0e7', '#254642', 11, 4],
+  ['Twelve months', 'Recap', 'My year', 'HIGHLIGHTS', '#221b32', '#f2d8ff', 17, 13],
+  ['Together', 'Lifestyle', 'Coffee dates', 'GOOD TIMES', '#542f21', '#ffeecf', 13, 11],
+  ['Coastal route', 'Travel', 'A long weekend', 'TRAVEL DIARY', '#ccebea', '#09385b', 8, 5],
+  ['A little magic', 'Seasonal', 'Holidays', 'FAMILY ALBUM', '#90213c', '#fff6d9', 12, 13],
+  ['Field camera', 'Portfolio', 'CONTACTS', 'THE ARCHIVE', '#23242a', '#ffb15b', 4, 7],
+  ['Afterglow', 'Story', 'Last light', 'AFTER HOURS', '#fbc490', '#5b132d', 18, 4],
+];
+const editionCategories = [...new Set(editions.map((e) => e[1]))].filter((c) => c !== 'Travel');
+for (const e of editions)
+  for (let i = 1; i <= 48; i++) covers.push([e[0] + ' ' + String(i).padStart(2, '0'), e[1]]);
+function editionDesign(index, ratio) {
+  const n = index - editionOffset,
+    k = n % 12,
+    m = Math.floor(n / 12) % 4,
+    theme = Math.floor(n / 48);
+  const [name, category, title, label, bg, ink, font, start] = editions[theme];
+  const p = { name: covers[index][0], template: index, n: 3, ratio, bg, layers: [] };
+  const put = (...layers) => p.layers.push(...layers);
+  let serial = 0;
+  for (let page = 0; page < 3; page++) {
+    const left = page * 1000,
+      head = page === 0;
+    const type = (k + page * (3 + m) + theme * 5) % 12;
+    const margin = [42, 18, 69, 36][m],
+      gap = 12 + (theme % 3) * 5;
+    const top = head ? [306, 0, 121, 223][m] : m === 2 ? 116 : 64;
+    const bottom = head ? [68, 279, 258, 100][m] : 93;
+    const pool =
+      category === 'Beauty'
+        ? [6, 2, 13, 3, 11, 4]
+        : category === 'Outdoor'
+          ? [9, 10, 7, 8, 4, 12]
+          : [start, (start + 5) % 15, (start + 8) % 15, (start + 4) % 15, (start + 12) % 15];
+    for (const [x, y, w, h] of arrangements[type]) {
+      const pos = serial++,
+        inset = type === 10 && x > 0;
+      const opts = {
+        angle: inset ? 6 : 0,
+        border: inset ? 14 : 0,
+        shadow: inset,
+        radius: m === 3 ? 26 : 0,
+      };
+      if (m === 2 && theme % 2 === 0) opts.look = 'Mono';
+      if (type === 0 && m === 3) opts.mask = 2;
+      put(
+        photo(
+          pool[pos % pool.length],
+          left + margin + x * (1000 - margin * 2) + gap / 2,
+          top + y * (1250 - top - bottom) + gap / 2,
+          w * (1000 - margin * 2) - gap,
+          h * (1250 - top - bottom) - gap,
+          opts,
+        ),
+      );
+    }
+    if (head) {
+      const y = [169, 1078, 1068, 105][m];
+      put(
+        words(title, 500, y, 866, [173, 181, 132, 145][m], font, ink, { angle: m === 3 ? -4 : 0 }),
+        words(label, 500, m === 0 ? 50 : 1191, 670, 30, 19, ink, { bold: true }),
+      );
+      if (m === 2) put(words(name.toUpperCase(), 500, 63, 750, 45, 6, ink));
+      if (m === 3) put(decor('Star', 829, 144, 82, 82, ink, 12));
+    } else {
+      put(
+        words(label, left + 250, 1191, 385, 28, 19, ink),
+        words('0' + (page + 1) + '  /  03', left + 846, 1191, 200, 28, 6, ink),
+      );
+      if (m === 2) put(words(title, left + 500, 64, 780, 61, font, ink));
+    }
+    if (m === 0) put(decor('Square', left + 50, head ? 278 : 45, 900, 3, ink));
+    if (m === 1 && page < 2) put(decor('Tape', left + 883, 576, 232, 62, '#ebd9a8', -13));
+  }
+  return p;
+}

@@ -236,3 +236,33 @@ input[type=range]{margin:16px 0}
 #importBar{width:100%;height:9px;accent-color:var(--hot)}
 #autoPreview+.row{gap:5px}
 @media(max-height:740px){#autoPreview canvas{height:22dvh}}
+
+/* Photo tools */
+.snapMark{position:absolute;z-index:6;background:#8bf1dd;box-shadow:0 0 3px #14262c;pointer-events:none}
+#contact{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;max-height:36dvh;overflow:auto;padding:4px;margin:12px 0}
+#contact button{position:relative;display:block;padding:0;aspect-ratio:.82;overflow:hidden;opacity:.42}
+#contact .keep{outline:2px solid var(--hot);opacity:1}
+#contact .keep:before{content:'✓';font-size:12px;position:absolute;top:3px;right:3px;background:var(--hot);color:black;border-radius:50%;width:17px;height:17px}
+#contact img{width:100%;height:100%;object-fit:cover}
+#contact span{position:absolute;left:2px;bottom:2px;background:#111b;color:white;border-radius:5px;font-size:10px;padding:2px 5px}
+#year{max-width:102px}
+#storyPreview{display:flex;gap:3px;overflow-x:auto;margin:14px auto;scroll-snap-type:x proximity}
+#storyPreview canvas{flex:none;height:min(38dvh,305px);scroll-snap-align:start}
+#scanBar{width:100%;accent-color:var(--hot)}
+#objectImage{display:flex;justify-content:center;margin:12px auto}
+#objectImage canvas,#ink{display:block;max-width:100%;max-height:40dvh;touch-action:none;border-radius:12px;background:repeating-conic-gradient(#26272a 0 25%,#39393d 0 50%) 0/18px 18px}
+#ink{width:min(100%,40dvh);margin:12px auto}
+#ink+.row{margin-bottom:18px}
+dialog .segmentTools button,.pad button,.proRow button{padding:9px 3px;font-size:.82rem}
+#objectNote{min-height:2.7em}
+#revisions .item{white-space:normal;font-size:.81rem;margin-bottom:10px}
+#storyName,#year,.cloudField{padding:11px;border-radius:9px;min-width:0;background:#38383c}
+#storyMode,#resolution{width:100%}
+.resolution{display:block;margin:0 0 8px;color:#c3c3c8}
+.pad select{max-width:66px}
+#panel .wide+.wide{margin-top:8px}
+#tplList{margin-top:10px}
+@media(max-height:740px){#autoPreview canvas{height:20dvh}.batchCount{margin:4px auto}#styles{margin:7px 0}}
+
+.connect{margin:16px 0;padding:14px;border:1px solid #8886;border-radius:14px}.connect summary{cursor:pointer;font-weight:600}#remoteItems button{white-space:normal;overflow-wrap:anywhere;height:auto;min-height:46px}#postText{min-height:110px}#postTime{min-width:0;width:100%}#remoteItems canvas{width:52px;border-radius:6px}
+.dropGrip{position:absolute;bottom:4px;right:4px;display:grid;place-items:center;background:#141414c9;border:1px solid #fff6;color:white;font-size:24px;width:36px;height:36px;touch-action:none;cursor:grab;border-radius:10px}.photoGhost{position:fixed;transform:translate(-50%,-95%);width:76px;height:76px;object-fit:cover;pointer-events:none;z-index:5000;border:2px solid var(--hot);border-radius:9px;box-shadow:0 4px 20px #0006;opacity:.86}

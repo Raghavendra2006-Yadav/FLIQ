@@ -358,7 +358,7 @@ async function myLayouts() {
     if (!box.isConnected) return;
     $('[data-act=keepLayout]').onclick = async () => {
       const fresh = JSON.parse(JSON.stringify(P));
-      delete fresh.notes;
+      delete fresh.notes; delete fresh.caption; delete fresh.scheduled;
       fresh.template = -1;
       fresh.layers = fresh.layers.filter((o) => o.role !== 'Logo');
       let n = 0;
@@ -419,6 +419,8 @@ async function myLayouts() {
 }
 function cleanExtras(p) {
   const x = {};
+  if (typeof p.caption==='string') x.caption=p.caption.slice(0,2200);
+  if (Number.isSafeInteger(p.scheduled) && p.scheduled>0 && p.scheduled<1e13) x.scheduled=p.scheduled;
   if (isHex(p.tone)) {
     x.tone = p.tone;
     x.direction = clamp(Number(p.direction) || 0, 0, 360);

@@ -77,7 +77,7 @@ dialog.addEventListener('cancel', (e) => {
 async function exportFiles(share, archive = false) {
   if (writing || busy) return;
   writing = true;
-  const scope = archive ? 'all' : $('#extent').value;
+  const scope = $('#resolution')?.value==='native'?'0':archive ? 'all' : $('#extent').value;
   const type = $('#format').value,
     mime = 'image/' + type;
   const ext = type === 'jpeg' ? 'jpg' : 'png',
@@ -116,6 +116,7 @@ async function exportFiles(share, archive = false) {
         ? 'ZIP saved to Download/FLIQ'
         : saved + (saved === 1 ? ' image saved' : ' images saved') + ' to Pictures/FLIQ',
     );
+    if (share && P.caption && FliqDevice.setCaption) FliqDevice.setCaption(P.caption);
     if (typeof share === 'string') FliqDevice.social(share);
     else if (share && !FliqDevice.share()) toast('Open Pictures/FLIQ to share your images.');
   } catch (e) {

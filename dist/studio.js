@@ -37,7 +37,7 @@ function startStudio() {
   $('#brand').onkeydown = (e) => {
     if (e.key === 'Enter') studioHome();
   };
-  if (!getLocal('seen3', false) && mobile()) studioHome();
+  if (!getLocal('seen4', false) && mobile()) studioHome();
 }
 function studioHome() {
   stopMotion();
@@ -52,7 +52,7 @@ function studioHome() {
       '</div></div>' +
       btn('dismiss', 'Edit', 'edit', 'primary') +
       '</div><div class="tooltiles">' +
-      btn('beginPhoto', 'New design', 'plus') +
+      btn('memories', 'AI stories', 'photos') +
       btn('aiNew', 'AI portrait', 'adjust') +
       btn('myLayouts', 'My layouts', 'layers') +
       btn('makeFeed', 'Feed grid', 'templates') +
@@ -62,7 +62,7 @@ function studioHome() {
       btn('brandKit', 'Brand kit', 'edit') +
       btn('review', 'Review', 'upload') +
       '</div>' +
-      btn('autoNew', 'Create with up to 50 photos', 'photos', 'wide primary autoHome') +
+      btn('autoNew', 'Create with up to 100 photos', 'photos', 'wide primary autoHome') +
       '<div class="row sectionbar"><h3>Explore templates</h3>' +
       btn('explore', 'See all ' + covers.length) +
       '</div><div id="explore"></div><div class="row fill">' +
@@ -71,7 +71,7 @@ function studioHome() {
       '</div>',
   );
   $('.heroArt').append(render(can(), P, 0, 320, Math.min(P.n, 3)));
-  for (const i of [0, 3, 4, 1, 6, 29, 52, 86, 149, 163, 211]) {
+  for (const i of [0, 243, 341, 486, 293, 825, 3, 4, 6, 52, 86, 149, 211]) {
     const b = document.createElement('button');
     b.className = 'card';
     b.dataset.act = 'choose:' + i;
@@ -79,13 +79,13 @@ function studioHome() {
     $('#explore').append(b);
   }
   try {
-    localStorage.setItem('fliq-seen3', 'true');
+    localStorage.setItem('fliq-seen4', 'true');
   } catch {}
 }
 async function projects() {
   modal(
     'My projects',
-    btn('bookmark', 'Save current as a copy', 'plus', 'primary wide') +
+    btn('bookmark', 'Save current as a copy', 'plus', 'primary wide') +btn('recover','Recover earlier edits','undo','wide outline')+
       '<p>Saved on this device. Download an editable project from the title menu before switching devices.</p><div id="projects"></div>' +
       btn('openBackup', 'Open .fliq file', 'upload', 'outline wide'),
   );
@@ -208,6 +208,8 @@ async function saveFeed() {
 }
 function exportExtras() {
   const host = $('dialog .stack');
+  host.insertAdjacentHTML('afterbegin',sizeOptions());setupSize();
+  host.insertAdjacentHTML('beforeend',btn('planner','Caption & schedule','edit','wide soft'));
   host.insertAdjacentHTML(
     'beforeend',
     btn('movie', 'Export video', 'video', 'wide outline') +
@@ -268,8 +270,8 @@ function studioAction(a, b, i, o, el) {
       const picks = photos()
         .filter((o) => !isClip(o.src) && o.role !== 'Logo' && media[o.src])
         .map((o) => o.src);
-      if (!picks.length || picks.length > 50) {
-        toast('Select 1 to 50 photos.');
+      if (!picks.length || picks.length > 100) {
+        toast('Select 1 to 100 photos.');
         break;
       }
       currentBatch = picks;

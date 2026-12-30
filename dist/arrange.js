@@ -1,11 +1,11 @@
 // Choose frames for a sequence without reordering or repeating any photo.
 // Dynamic programming minimizes total crop loss for the requested page count.
 function arrangePhotos(ids, slides, ratio, gap, theme) {
-  if (slides < Math.ceil(ids.length / 9) || slides > Math.min(20, ids.length))
+  if (slides < Math.ceil(ids.length / 10) || slides > Math.min(20, ids.length))
     throw Error('Invalid slide count');
   const layouts = [0, 1, 2, 3, 4, 5, 6, 8, 9].map((i) => arrangements[i]);
-  // Dense rows make a full 50-picture story fit in as few as six slides.
-  for (let n = 5; n <= 9; n++) {
+  // Dense rows make a full 100-picture story fit in ten slides.
+  for (let n = 5; n <= 10; n++) {
     const rows = n <= 6 ? 2 : 3;
     for (let reverse = 0; reverse < 2; reverse++) {
       const blocks = [];
@@ -34,7 +34,7 @@ function arrangePhotos(ids, slides, ratio, gap, theme) {
         const end = start + boxes.length,
           remaining = ids.length - end,
           left = slides - j - 1;
-        if (remaining < left || remaining > 9 * left) continue;
+        if (remaining < left || remaining > 10 * left) continue;
         let cost = prev.cost + 0.07 * (boxes.length - ids.length / slides) ** 2;
         boxes.forEach(([, , w, h], i) => {
           const im = media[ids[start + i]];
@@ -77,7 +77,7 @@ let suggested;
 function arrangeDialog(ids, failed = 0, base = null) {
   if (!ids?.length) return;
   currentBatch = ids.slice();
-  const min = Math.ceil(ids.length / 9),
+  const min = Math.ceil(ids.length / 10),
     max = Math.min(20, ids.length),
     prefs = retryBatch || {};
   const count = clamp(prefs.count || Math.ceil(ids.length / (ids.length > 20 ? 3 : 2)), min, max);
@@ -100,14 +100,14 @@ function arrangeDialog(ids, failed = 0, base = null) {
     'Photo story',
     '<div class="row batchCount"><b>' +
       ids.length +
-      ' / 50 photos</b>' +
+      ' / 100 photos</b>' +
       btn('order', 'Reorder', 'shuffle', 'soft') +
-      (ids.length < 50 ? btn('extend', 'Add', 'plus', 'soft') : '') +
+      (ids.length < 100 ? btn('extend', 'Add', 'plus', 'soft') : '') +
       '</div>' +
       (failed
         ? '<p>' + failed + ' files could not be opened. Add replacements before continuing.</p>'
         : '') +
-      '<div id="autoPreview"></div><div id="batchStatus"></div><div class="chips" id="styles">' +
+      '<div id="autoPreview"></div><div id="batchStatus"></div><div class="row fill proRow">'+btn('smartBatch','AI picks','photos','soft')+btn('randomLayout','Remix','shuffle','soft')+'</div><div class="chips" id="styles">' +
       styles.map((s, i) => btn('style:' + i, s, '', 'chip')).join('') +
       '</div>' +
       '<div class="row fill"><label id="countBlock">Slides <output>' +

@@ -20,11 +20,11 @@ const numericFields = [
   'border',
   'mask',
   'blend',
-  'speed',
+  'exposure','hue','warmth','speed',
   'trim',
   'end',
 ];
-const flagFields = ['hidden', 'bold', 'shadow', 'flip', 'torn', 'polaroid', 'outline', 'locked'];
+const flagFields = ['fit','hidden', 'bold', 'shadow', 'flip', 'torn', 'polaroid', 'outline', 'locked'];
 const textFields = ['text', 'color', 'look', 'label'];
 const liveFields = [...numericFields, ...flagFields, ...textFields];
 function projectStructure() {
@@ -33,7 +33,7 @@ function projectStructure() {
 function peerData() {
   const view = {
     bg: P.bg,
-    ...cleanExtras(P),
+    ...cleanExtras({...P,caption:null,scheduled:null}),
     layers: P.layers.map((o) =>
       Object.fromEntries(liveFields.filter((f) => Object.hasOwn(o, f)).map((k) => [k, o[k]])),
     ),
@@ -107,7 +107,7 @@ function remoteValue(field, v) {
       'label',
       'blend',
       'mask',
-      'speed',
+      'exposure','hue','warmth','speed',
       'trim',
       'end',
       ...flagFields,

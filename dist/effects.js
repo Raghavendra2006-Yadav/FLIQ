@@ -21,7 +21,7 @@ const fxNames = [
   'Sticker',
   'Sunset',
 ];
-const usesVision = (id) => id < 6 || id >= 14;
+const usesVision = (id) => id <= 8 || id >= 14;
 let modelPromise, maskCache, effectSession;
 const tick = () => new Promise((resolve) => setTimeout(resolve, 10));
 function bitmap(w, h) {
@@ -196,6 +196,16 @@ function fxRender(im, e) {
     }
     ctx.putImageData(pixels, 0, 0);
   }
+  // Keep portrait detail through the film grain and protect skin from tint.
+  if (id >= 6 && id <= 8 && e.masks?.person) {
+    const fg = bitmap(w,h), p=fg.getContext('2d');
+    p.drawImage(im,0,0);
+    p.globalCompositeOperation='destination-in';
+    p.drawImage(e.masks.person,0,0,w,h);
+    ctx.globalAlpha = k * (id===8 ? .48 : .34);
+    draw(fg);
+    fg.width=1;
+  }
   return c;
 }
 function effects(o, initial = 6) {
@@ -271,7 +281,7 @@ async function updateEffect(id) {
       if (!live()) return;
       s.masks = await portraitMasks(s.im);
       if (live()) {
-        effectThumbs(s, 0, 6);
+        effectThumbs(s, 0, 9);
         effectThumbs(s, 15, fxNames.length);
       }
     }

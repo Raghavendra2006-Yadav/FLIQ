@@ -29,7 +29,26 @@ public final class ExportBridge {
         resolver = activity.getContentResolver();
     }
 
+    private String shareText = "";
+    @JavascriptInterface public synchronized void setCaption(String value) {
+        shareText = value != null && value.length() <= 2200 ? value : "";
+    }
+    @JavascriptInterface public void reminder(String caption, long when) {
+        activity.runOnUiThread(() -> {
+            Intent calendar = new Intent(Intent.ACTION_INSERT, android.provider.CalendarContract.Events.CONTENT_URI)
+                .putExtra(android.provider.CalendarContract.EXTRA_EVENT_BEGIN_TIME, when)
+                .putExtra(android.provider.CalendarContract.EXTRA_EVENT_END_TIME, when + 900000L)
+                .putExtra(android.provider.CalendarContract.Events.TITLE, "Share FLIQ carousel")
+                .putExtra(android.provider.CalendarContract.Events.DESCRIPTION, caption);
+            try { activity.startActivity(calendar); }
+            catch (ActivityNotFoundException ex) {
+                Toast.makeText(activity, "Install a calendar to add reminders.", Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+
     @JavascriptInterface public synchronized void reset() {
+        shareText = "";
         abort();
         images.clear();
     }
@@ -135,6 +154,8 @@ public final class ExportBridge {
         if (images.isEmpty()) return false;
         ArrayList<Uri> selected = new ArrayList<>(images);
         boolean isVideo = video, isProject = project;
+        String caption = shareText;
+        shareText = "";
         activity.runOnUiThread(() -> {
             boolean multi = selected.size() > 1;
             Intent send = new Intent(multi ? Intent.ACTION_SEND_MULTIPLE : Intent.ACTION_SEND);
@@ -142,6 +163,7 @@ public final class ExportBridge {
             ClipData clip = ClipData.newRawUri("FLIQ", selected.get(0));
             for (int i=1; i<selected.size(); i++) clip.addItem(new ClipData.Item(selected.get(i)));
             send.setClipData(clip);
+            if (!isProject && !isVideo && !caption.isEmpty()) send.putExtra(Intent.EXTRA_TEXT, caption);
             if (multi) send.putParcelableArrayListExtra(Intent.EXTRA_STREAM, selected);
             else send.putExtra(Intent.EXTRA_STREAM, selected.get(0));
             try {

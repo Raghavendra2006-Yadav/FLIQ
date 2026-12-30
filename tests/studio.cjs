@@ -18,7 +18,7 @@ const mime = {
   '.png': 'image/png',
 };
 const csp =
-  "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' blob:; media-src blob: data:; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'; frame-src 'none'";
+  "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' blob: https:; media-src blob: data:; style-src 'self' 'unsafe-inline'; font-src 'self' blob:; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'; frame-src 'none'";
 const server = http.createServer((req, res) => {
   const f = path.join(root, req.url === '/' ? 'index.html' : req.url);
   if (!f.startsWith(root + path.sep) || !fs.statSync(f, { throwIfNoEntry: false })?.isFile()) {
@@ -90,6 +90,8 @@ const server = http.createServer((req, res) => {
         reset() {
           bytesOut.length = 0;
         },
+        reminder(text,time){window.eventDraft=[text,time]},
+        setCaption(text){window.mockCaption=text},
         social(id) {
           window.target = id;
           return true;
@@ -124,6 +126,7 @@ const server = http.createServer((req, res) => {
     await p.goto('http://127.0.0.1:' + server.address().port + '/');
     await p.waitForFunction(() => ready);
     await shot('home');
+    if(process.env.PRO_TEST)return await require("./pro.cjs")({p,click,shot,files,out,errors});
     if (process.env.PHOTO_TEST)
       return await require('./photos.cjs')({ p, out, click, shot, files, errors });
     if (process.env.LIVE_TEST)

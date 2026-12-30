@@ -8,7 +8,7 @@ for (const file of fs.readdirSync(__dirname + '/../dist').filter((f) => f.endsWi
 const { covers, design, heights } = vm.runInNewContext(
   read('art.js') + '\n' + read('collections.js') + '\n;({ covers, design, heights })',
 );
-assert.equal(covers.length, 243);
+assert.equal(covers.length, 1011);
 assert.equal(new Set(covers.map((c) => c[0])).size, covers.length);
 for (const [i, cover] of covers.entries()) {
   for (const ratio of heights.keys()) {
@@ -42,14 +42,14 @@ assert.equal(crc32(Buffer.from('123456789')), 0xcbf43926);
   assert.equal(data.readUInt32LE(data.length - 22), 0x06054b50);
   assert.equal(data.readUInt16LE(data.length - 12), files.length);
   assert.equal(data.readUInt32LE(data.readUInt32LE(data.length - 6)), 0x02014b50);
-  console.log('OK: 243 templates x 6 ratios, JavaScript syntax and ZIP structure.');
+  console.log('OK: 1011 templates x 6 ratios, JavaScript syntax and ZIP structure.');
 })().catch((error) => {
   console.error(error);
   process.exitCode = 1;
 });
 
 // Every valid number of slides for a selection size must give a complete,
-// ordered, bounded layout, including a full 50-photo batch.
+// ordered, bounded layout, including a full 100-photo batch.
 const { media, arrangePhotos } = vm.runInNewContext(
   read('art.js') +
     '\n' +
@@ -58,11 +58,11 @@ const { media, arrangePhotos } = vm.runInNewContext(
     read('arrange.js').split('function paperTone')[0] +
     ';({media,arrangePhotos})',
 );
-const ids = Array.from({ length: 50 }, (_, i) => i);
-for (const id of ids) media[id] = { width: 400 + id * 40, height: 1300 - id * 24 };
+const ids = Array.from({ length: 100 }, (_, i) => i);
+for (const id of ids) media[id] = { width: 400 + id * 40, height: 1500 - id * 12 };
 let tested = 0;
-for (let n = 1; n <= 50; n++) {
-  for (let j = Math.ceil(n / 9); j <= Math.min(20, n); j++) {
+for (let n = 1; n <= 100; n++) {
+  for (let j = Math.ceil(n / 10); j <= Math.min(20, n); j++) {
     const photos = ids.slice(0, n);
     const p = arrangePhotos(photos, j, j % 6, n % 2 ? 60 : 0, '#fffaf1');
     assert.deepEqual(

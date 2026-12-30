@@ -1,10 +1,10 @@
 // Keep a reduced preview for big selections. Reopen only the source files
-// crossing the current export slide rather than holding 50 full-size bitmaps.
-const photoLimit = 50,
+// crossing the current export slide rather than holding 100 full-size bitmaps.
+const photoLimit = 100,
   previews = new Set();
 let currentBatch = [],
   retryBatch = null;
-async function ingest(file, large) {
+async function ingest(file, large, compact) {
   const id = 'u' + crypto.randomUUID(),
     src = URL.createObjectURL(file);
   let im, c;
@@ -12,6 +12,8 @@ async function ingest(file, large) {
     im = await loadImage(src);
     if (!im.naturalWidth) throw Error('Empty picture');
     c = scaledImage(im, large ? 2048 : 2800);
+    const origW = im.width,
+      origH = im.height;
     im.removeAttribute('src');
     const blob = await imageBlob(
       c,
@@ -19,8 +21,10 @@ async function ingest(file, large) {
       0.955,
     );
     await data('put', id, blob);
-    if (large && Math.max(c.width, c.height) > 640) {
-      media[id] = scaledImage(c, 640);
+    await rememberSource(id, file, origW, origH);
+    if (large && Math.max(c.width, c.height) > (compact ? 380 : 512)) {
+      media[id] = scaledImage(c, compact ? 380 : 512);
+      await cachePreview(id);
       previews.add(id);
       c.width = 1;
     } else media[id] = c;
@@ -42,9 +46,13 @@ async function sourceFor(id) {
   }
 }
 async function renderPhotoExport(index, count = 1) {
-  const c = bitmap(count * 1080, heights[P.ratio]),
+  if ($('#resolution')?.value === 'native') return nativePhoto();
+  const [width, height] = exportSize();
+  if (count * width > 16384 || count * width * height > 36000000)
+    throw Error('Use individual slides for large exports.');
+  const c = bitmap(count * width, height),
     ctx = c.getContext('2d');
-  ctx.setTransform(1.08, 0, 0, 1.08, -index * 1080, 0);
+  ctx.setTransform(width / 1000, 0, 0, height / H(P), -index * width, 0);
   ctx.imageSmoothingQuality = 'high';
   backdrop(ctx, P);
   for (const o of P.layers) {
@@ -54,8 +62,8 @@ async function renderPhotoExport(index, count = 1) {
     if (x + radius <= 1000 * index || x - radius >= 1000 * (index + count)) continue;
     if (o.kind === 'photo' && !media[o.src])
       throw Error('A picture is missing. Replace it before exporting.');
-    if (o.kind === 'photo' && previews.has(o.src)) {
-      const original = await sourceFor(o.src),
+    if (o.kind === 'photo' && (previews.has(o.src) || (width > 1080 && sourceMeta.has(o.src)))) {
+      const original = width > 1080 ? await printSource(o.src) : await sourceFor(o.src),
         preview = media[o.src];
       try {
         media[o.src] = original;
@@ -116,7 +124,7 @@ async function importPhotos(files, how) {
         $('#importBar').value = j;
       }
       try {
-        ids.push(await ingest(f, large));
+        ids.push(await ingest(f, large, uploads.length + list.length > 40));
       } catch {
         failures++;
       }
@@ -135,6 +143,14 @@ async function importPhotos(files, how) {
       return;
     }
     if (how !== 'extend') retryBatch = null;
+    if (how === 'story') {
+      await scanShots(ids, storyMode);
+      return;
+    }
+    if (how === 'background') {
+      backgroundChoice(ids[0]);
+      return;
+    }
     if (how === 'concept') {
       await suggestTemplate(ids);
       return;
@@ -214,7 +230,7 @@ function extendDesign(base, ids, ratio, gap, bg) {
     .filter((o) => o.kind === 'photo' && !o.locked && !o.hidden)
     .sort((a, b) => a.x - b.x || a.y - b.y);
   const rest = ids.slice(slots.length);
-  if (!slots.length || rest.length > (20 - draft.n) * 9) return null;
+  if (!slots.length || rest.length > (20 - draft.n) * 10) return null;
   slots.forEach((o, j) => replace(o, ids[j % ids.length]));
   if (rest.length) {
     const tail = arrangePhotos(

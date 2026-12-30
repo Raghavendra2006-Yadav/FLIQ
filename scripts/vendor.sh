@@ -38,3 +38,5 @@ for face in abril-fatface anton bangers cormorant-garamond dancing-script lobste
     tar -xOf ".cache/$face.tgz" "package/files/$face-$subset-400-normal.woff2" > "dist/vendor/$face.woff2"
     tar -xOf ".cache/$face.tgz" package/LICENSE > "dist/vendor/$face-license.txt"
 done
+get_asset magic.tflite e24338a717c1b7ad8d159666677ef400babb7f33b8ad60c4d96db4ecf694cd25 https://storage.googleapis.com/mediapipe-models/interactive_segmenter/magic_touch/float32/1/magic_touch.tflite
+cp .cache/magic.tflite dist/vendor/

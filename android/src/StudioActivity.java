@@ -62,9 +62,13 @@ public final class StudioActivity extends Activity {
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
                 Uri url = r.getUrl();
                 String path = url.getPath();
+                if ("https".equals(url.getScheme()) && !HOST.equals(url.getHost()) && !r.isForMainFrame()
+                        && path != null && path.matches("/fliq/v1/(jobs(/[0-9a-f-]{36})?|status|templates)")) {
+                    return null;
+                }
                 if ("https".equals(url.getScheme()) && HOST.equals(url.getAuthority())
                         && "GET".equals(r.getMethod()) && path != null
-                        && path.matches("/(index[.]html|[a-z]+[.]js|style[.]css|fonts/[A-Za-z0-9_]+[.]ttf|img/[a-z]+[.]png|vendor/(vision_bundle[.]mjs|mux[.]js|[a-z-]+[.]woff2|face[.]task|lite[.]tflite|portrait[.]tflite|wasm/vision_wasm_(nosimd_)?internal[.](js|wasm)))")) {
+                        && path.matches("/(index[.]html|[a-z]+[.]js|style[.]css|fonts/[A-Za-z0-9_]+[.]ttf|img/[a-z]+[.]png|vendor/(vision_bundle[.]mjs|mux[.]js|[a-z-]+[.]woff2|face[.]task|magic[.]tflite|lite[.]tflite|portrait[.]tflite|wasm/vision_wasm_(nosimd_)?internal[.](js|wasm)))")) {
                     String mime = (path.endsWith(".js") || path.endsWith(".mjs")) ? "application/javascript" :
                             path.endsWith(".wasm") ? "application/wasm" :
                             path.endsWith(".woff2") ? "font/woff2" :
@@ -75,8 +79,8 @@ public final class StudioActivity extends Activity {
                     try {
                         InputStream stream = getAssets().open(path.substring(1));
                         Map<String,String> headers = new HashMap<>();
-                        headers.put("Content-Security-Policy", "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' blob:; media-src blob: data:; "
-                                + "style-src 'self' 'unsafe-inline'; font-src 'self'; "
+                        headers.put("Content-Security-Policy", "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' blob: https:; media-src blob: data:; "
+                                + "style-src 'self' 'unsafe-inline'; font-src 'self' blob:; "
                                 + "img-src 'self' data: blob:; base-uri 'none'; form-action 'none'; frame-src 'none'");
                         headers.put("X-Content-Type-Options", "nosniff");
                         boolean binary = mime.startsWith("image/") || mime.startsWith("font/") || mime.equals("application/wasm") || mime.equals("application/octet-stream");
@@ -101,7 +105,7 @@ public final class StudioActivity extends Activity {
                 if ((image || video) && Build.VERSION.SDK_INT >= 33) {
                     Intent picker = new Intent(MediaStore.ACTION_PICK_IMAGES).setType(video ? "video/*" : "image/*");
                     if (multiple) picker.putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX,
-                            Math.min(50, MediaStore.getPickImagesMaxLimit()));
+                            Math.min(100, MediaStore.getPickImagesMaxLimit()));
                     if (multiple && Build.VERSION.SDK_INT >= 35)
                         picker.putExtra(MediaStore.EXTRA_PICK_IMAGES_IN_ORDER, true);
                     try {
@@ -131,7 +135,7 @@ public final class StudioActivity extends Activity {
 
     private void accept(ArrayList<Uri> files, Uri uri) {
         if (uri != null && "content".equals(uri.getScheme()) && !files.contains(uri)
-                && files.size() < (multiple ? 50 : 1)) files.add(uri);
+                && files.size() < (multiple ? 100 : 1)) files.add(uri);
     }
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
