@@ -17,7 +17,6 @@ patch('app.js', 'Unzip them and select in order on Instagram.', 'Choose Save to 
 patch('app.js', 'Auto-save keeps one project in this browser.', 'Auto-save keeps one project on this phone.');
 patch('app.js', 'before clearing browser storage', 'before clearing app data');
 patch('app.js', 'Your photos stay in this browser.', 'Your photos stay on your phone.');
-patch('app.js', 'max=list.length>15?1800:3000', 'max=list.length>12?1600:list.length>5?2000:2800');
 patch('app.js', 'P.n>10?650:1250', 'P.n>10?550:P.n>5?760:1080');
 patch('app.js', 'P.n>10?540:900', 'P.n>10?460:820');
 patch('app.js', 'let im=await loadImage(src),c=can();c.width=im.width;c.height=im.height;', 'let im=await loadImage(src),c=can();let ratio=Math.min(1,2800/Math.max(im.width,im.height));c.width=Math.max(1,Math.round(im.width*ratio));c.height=Math.max(1,Math.round(im.height*ratio));');

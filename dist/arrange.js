@@ -1,9 +1,21 @@
 // Choose frames for a sequence without reordering or repeating any photo.
 // Dynamic programming minimizes total crop loss for the requested page count.
 function arrangePhotos(ids, slides, ratio, gap, theme) {
-  if (slides < Math.ceil(ids.length / 4) || slides > Math.min(20, ids.length))
+  if (slides < Math.ceil(ids.length / 9) || slides > Math.min(20, ids.length))
     throw Error('Invalid slide count');
   const layouts = [0, 1, 2, 3, 4, 5, 6, 8, 9].map((i) => arrangements[i]);
+  // Dense rows make a full 50-picture story fit in as few as six slides.
+  for (let n = 5; n <= 9; n++) {
+    const rows = n <= 6 ? 2 : 3;
+    for (let reverse = 0; reverse < 2; reverse++) {
+      const blocks = [];
+      for (let j = 0; j < rows; j++) {
+        const cols = Math.floor(n / rows) + Number((reverse ? rows - 1 - j : j) < n % rows);
+        for (let k = 0; k < cols; k++) blocks.push([k / cols, j / rows, 1 / cols, 1 / rows]);
+      }
+      layouts.push(blocks);
+    }
+  }
   const p = { name: 'Photo story', template: -1, n: slides, ratio, bg: theme, layers: [] };
   const options = layouts.map((rows) =>
     rows.map(([x, y, w, h]) => [
@@ -22,7 +34,7 @@ function arrangePhotos(ids, slides, ratio, gap, theme) {
         const end = start + boxes.length,
           remaining = ids.length - end,
           left = slides - j - 1;
-        if (remaining < left || remaining > 4 * left) continue;
+        if (remaining < left || remaining > 9 * left) continue;
         let cost = prev.cost + 0.07 * (boxes.length - ids.length / slides) ** 2;
         boxes.forEach(([, , w, h], i) => {
           const im = media[ids[start + i]];
@@ -62,27 +74,56 @@ function paperTone(ids) {
   );
 }
 let suggested;
-function arrangeDialog(ids) {
-  const min = Math.ceil(ids.length / 4),
-    max = Math.min(20, ids.length);
-  const count = Math.min(max, Math.ceil(ids.length / 2));
+function arrangeDialog(ids, failed = 0, base = null) {
+  if (!ids?.length) return;
+  currentBatch = ids.slice();
+  const min = Math.ceil(ids.length / 9),
+    max = Math.min(20, ids.length),
+    prefs = retryBatch || {};
+  const count = clamp(prefs.count || Math.ceil(ids.length / (ids.length > 20 ? 3 : 2)), min, max);
+  base = base || prefs.base;
+  if (base && !extendDesign(base, ids, P.ratio, 16, P.bg)) base = null;
+  const styles = [
+    'Clean',
+    'Rounded',
+    'Seamless',
+    'Zine',
+    'Scrapbook',
+    'Booth',
+    'Film',
+    'Instant',
+    'Album',
+    'Mono',
+  ];
+  if (base) styles.unshift('Keep design');
   modal(
-    'Auto layout',
-    '<p>' +
+    'Photo story',
+    '<div class="row batchCount"><b>' +
       ids.length +
-      ' photos in your chosen order. Swipe through the preview, then edit any frame.</p>' +
-      '<div id="autoPreview"></div><label>Slides <output>' +
+      ' / 50 photos</b>' +
+      btn('order', 'Reorder', 'shuffle', 'soft') +
+      (ids.length < 50 ? btn('extend', 'Add', 'plus', 'soft') : '') +
+      '</div>' +
+      (failed
+        ? '<p>' + failed + ' files could not be opened. Add replacements before continuing.</p>'
+        : '') +
+      '<div id="autoPreview"></div><div id="batchStatus"></div><div class="chips" id="styles">' +
+      styles.map((s, i) => btn('style:' + i, s, '', 'chip')).join('') +
+      '</div>' +
+      '<div class="row fill"><label id="countBlock">Slides <output>' +
       count +
-      '</output><input id="autoCount" type="range" min="' +
+      '</output><input type="range" id="autoCount" min="' +
       min +
       '" max="' +
       max +
       '" value="' +
       count +
       '"></label>' +
-      '<label>Spacing <output>16</output><input type="range" id="autoGap" min="0" max="60" value="16"></label>' +
+      '<label>Spacing <output>16</output><input type="range" id="autoGap" min="0" max="60" value="' +
+      (prefs.gap ?? 16) +
+      '"></label></div>' +
       '<div class="row fill"><select id="autoRatio" aria-label="Format">' +
-      options(ratios, P.ratio) +
+      options(ratios, prefs.ratio ?? P.ratio) +
       '</select><select id="autoTheme" aria-label="Paper color"><option value="' +
       paperTone(ids) +
       '">From photos</option><option value="#fffaf1">Cream</option><option value="#ffffff">White</option><option value="#161618">Black</option></select></div>' +
@@ -91,24 +132,69 @@ function arrangeDialog(ids) {
       btn('autoApply', 'Use layout', '', 'primary') +
       '</div>',
   );
-  const preview = () => {
+  let style = styles.includes(prefs.style) ? prefs.style : styles[0];
+  $('#autoTheme').selectedIndex = prefs.theme || 0;
+  function preview() {
     for (const el of $$('dialog input')) el.previousElementSibling.textContent = el.value;
-    suggested = arrangePhotos(
-      ids,
-      +$('#autoCount').value,
-      +$('#autoRatio').value,
-      +$('#autoGap').value,
-      $('#autoTheme').value,
-    );
+    const ratio = +$('#autoRatio').value,
+      gap = +$('#autoGap').value,
+      bg = $('#autoTheme').value,
+      n = +$('#autoCount').value;
+    retryBatch = { ratio, gap, count: n, theme: $('#autoTheme').selectedIndex, style, base };
+    const keep = style === 'Keep design';
+    $('#countBlock').hidden = keep;
+    $$('#styles button').forEach((b) => b.classList.toggle('active', b.textContent === style));
+    suggested = keep ? extendDesign(base, ids, ratio, gap, bg) : arrangePhotos(ids, n, ratio, gap, bg);
+    if (!keep)
+      for (const [i, o] of suggested.layers.entries()) {
+        const size = Math.min(o.w, o.h);
+        if (style === 'Rounded') o.radius = 0.092 * size;
+        if (style === 'Film') {
+          suggested.bg = '#201f1c';
+          o.look = 'Film';
+          o.border = Math.round(size * 0.012);
+          o.frame = '#080807';
+        }
+        if (style === 'Instant') {
+          o.polaroid = true;
+          o.shadow = true;
+          o.angle = i % 2 ? 2 : -2;
+        }
+        if (style === 'Album') {
+          o.border = Math.round(size * 0.04);
+          o.shadow = true;
+          o.angle = i % 2 ? -1 : 1;
+        }
+        if (style === 'Mono') o.look = 'Mono';
+      }
+    if (!keep) styleStory(suggested, style);
     const strip = $('#autoPreview');
     strip.replaceChildren();
-    for (let i = 0; i < suggested.n; i++) strip.append(render(can(), suggested, i, 300));
-  };
+    for (let i = 0; i < suggested.n; i++)
+      strip.append(render(can(), suggested, i, ids.length > 20 ? 215 : 300));
+    $('#batchStatus').textContent =
+      ids.length +
+      ' photos on ' +
+      suggested.n +
+      (suggested.n === 1 ? ' slide' : ' slides') +
+      ' · Swipe to preview';
+  }
+  $$('#styles button').forEach(
+    (b) =>
+      (b.onclick = () => {
+        style = b.textContent;
+        preview();
+      }),
+  );
+  $('[data-act=order]').onclick = () => orderGallery();
+  $('[data-act=extend]')?.addEventListener('click', () => pick('extend'));
   for (const el of $$('dialog input,dialog select')) el.oninput = preview;
   preview();
 }
+
 function useLayout() {
   P = suggested;
+  retryBatch = null;
   suggested = null;
   sel = null;
   page = zoom = 0;

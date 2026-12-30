@@ -1,4 +1,5 @@
 const media={}, fonts=['DM','Bodoni','Script','Playfair','Poster','Georgia','monospace','Arial'], fontNames=['DM Sans','Bodoni Moda','Caveat','Playfair Italic','Bebas Neue','Georgia','Monospace','Arial']
+fonts.push(...['abrilfatface', 'anton', 'bangers', 'cormorantgaramond', 'dancingscript', 'lobster', 'montserrat', 'notosansdevanagari', 'oswald', 'pacifico', 'permanentmarker', 'spacegrotesk']);fontNames.push(...['Abril Fatface', 'Anton', 'Bangers', 'Cormorant Garamond', 'Dancing Script', 'Lobster', 'Montserrat', 'Noto Sans Devanagari', 'Oswald', 'Pacifico', 'Permanent Marker', 'Space Grotesk'])
 const ratios=['4:5 Portrait','1:1 Square','3:4 Portrait','9:16 Story','16:9 Wide','1.91:1 Landscape'], heights=[1350,1080,1440,1920,608,566]
 const looks={Original:'',Film:'sepia(.25) contrast(1.15) saturate(.86)',Mono:'grayscale(1) contrast(1.15)',Sunny:'sepia(.28) saturate(1.45) brightness(1.08)',Fade:'contrast(.82) brightness(1.13)',Cool:'hue-rotate(13deg) saturate(.88)',Dusk:'sepia(.34) hue-rotate(-25deg) contrast(1.2)',Pop:'saturate(1.55) contrast(1.13)',Noir:'grayscale(1) contrast(1.48) brightness(.86)',Latte:'sepia(.65) contrast(.88)',Dream:'brightness(1.15) saturate(.66)',Retro:'sepia(.38) contrast(1.18) hue-rotate(-12deg)'}
 function loadImage(src){return new Promise((ok,no)=>{let im=new Image();im.onload=()=>ok(im);im.onerror=no;im.src=src})}
@@ -9,7 +10,7 @@ await Promise.all(['coast','travel'].map(async (name,k)=>{
  let c=document.createElement('canvas');c.width=c.height=d-6;c.getContext('2d').drawImage(sheet,-d*(j%3)-3,-d*Math.floor(j/3)-3);media[(k?6:0)+j]=c
  }
 }))
-await Promise.all(fonts.slice(0,5).map(f=>document.fonts.load('40px '+f)));await document.fonts.load('bold 32px DM')
+await Promise.all(fonts.filter((_,i)=>i<5||i>=8).map(f=>document.fonts.load('40px '+f)));await document.fonts.load('bold 32px DM')
 }
 let nextId=1
 function layer(kind,x,y,w,h,extra={}){return {id:nextId++,kind,x,y,w,h,angle:0,alpha:100,...extra}}
@@ -92,6 +93,7 @@ c.drawImage(im,(W-iw)*(.5+o.px/200),(Y-ih)*(.5+o.py/200),iw,ih)
 }
 function drawElement(c,o,w,h){
 c.strokeStyle=c.fillStyle=o.color;c.lineCap='round';c.lineJoin='round'
+if(o.shape==='Overlay'&&Number.isInteger(o.texture)&&o.texture>=0&&o.texture<overlayNames.length){c.drawImage(texture(o.texture),0,0,w,h);return}
 if(o.shape=='Film'){for(let y=20;y<h;y+=62)for(let x of [14,w-55])c.fillRect(x,y,41,31);return}
 c.scale(w/100,h/100);c.lineWidth=4
 const line=s=>c.stroke(new Path2D(s)),fill=s=>c.fill(new Path2D(s)),circle=(r,solid=false)=>{c.beginPath();c.arc(50,50,r,0,7);solid?c.fill():c.stroke()}
@@ -112,10 +114,10 @@ default:c.fillRect(0,0,100,100)
 }}
 function draw(c,o,p){
 if(o.hidden)return
-let {x,y,w,h,r}=geom(o,p);c.save();c.globalAlpha=o.alpha/100;c.translate(x,y);c.rotate(r)
+let {x,y,w,h,r}=geom(o,p);c.save();if(o.blend)c.globalCompositeOperation=blends[o.blend]||'source-over';c.globalAlpha=o.alpha/100;c.translate(x,y);c.rotate(r)
 if(o.kind=='text'){
 let lines=o.text.split('\n'),sz=h/lines.length;c.textAlign='center';c.fillStyle=o.color;c.textBaseline='alphabetic'
-c.font=(o.bold?'bold ':'')+sz+'px '+fonts[o.font]+', sans-serif'
+c.font=(o.bold?'bold ':'')+sz+'px '+fonts[o.font]+', notosansdevanagari, sans-serif'
 let max=Math.max(...lines.map(l=>c.measureText(l).width),1);if(max>w)c.scale(w/max,1)
 if(o.shadow){c.shadowColor='#0008';c.shadowBlur=6;c.shadowOffsetY=3}
 if(o.label){c.fillStyle=o.label;c.fillRect(-max/2-12,-h/2,max+24,h);c.fillStyle=o.color}
@@ -126,7 +128,7 @@ c.restore()
 function render(canvas,p,index,width=1080,count=1,even=false){
 const h=even?Math.round(width*H(p)/2000)*2:Math.round(width*H(p)/1000)
 if(canvas.width!=width*count||canvas.height!=h){canvas.width=width*count;canvas.height=h}
-let c=canvas.getContext('2d');c.setTransform(1,0,0,1,0,0);c.fillStyle=p.bg;c.fillRect(0,0,canvas.width,h);c.setTransform(width/1000,0,0,h/H(p),-width*index,0)
+let c=canvas.getContext('2d');c.setTransform(1,0,0,1,0,0);c.setTransform(width/1000,0,0,h/H(p),-width*index,0);backdrop(c,p)
 c.imageSmoothingQuality='high'
 for(let o of p.layers){let g=geom(o,p),s=(Math.abs(Math.cos(g.r))*g.w+Math.abs(Math.sin(g.r))*g.h)/2+45;if(g.x+s>index*1000&&g.x-s<(index+count)*1000)draw(c,o,p)}
 return canvas

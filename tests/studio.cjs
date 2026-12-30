@@ -51,7 +51,7 @@ const server = http.createServer((req, res) => {
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const browser = await chromium.launch({
     executablePath: process.env.CHROME_BIN || undefined,
-    args: ['--enable-unsafe-swiftshader'],
+    args: ['--enable-unsafe-swiftshader', '--allow-loopback-in-peer-connection'],
   });
 
   try {
@@ -90,6 +90,10 @@ const server = http.createServer((req, res) => {
         reset() {
           bytesOut.length = 0;
         },
+        social(id) {
+          window.target = id;
+          return true;
+        },
         share() {
           window.shared = true;
           return true;
@@ -98,7 +102,13 @@ const server = http.createServer((req, res) => {
     });
     const click = (a) =>
         p
-          .locator('[data-act="' + a + '"]:visible')
+          .locator(
+            'dialog[open] [data-act="' +
+              a +
+              '"]:visible, body:not(:has(dialog[open])) [data-act="' +
+              a +
+              '"]:visible',
+          )
           .first()
           .click(),
       shot = async (name) => p.screenshot({ path: out + '/' + name + '.png' });
@@ -114,6 +124,12 @@ const server = http.createServer((req, res) => {
     await p.goto('http://127.0.0.1:' + server.address().port + '/');
     await p.waitForFunction(() => ready);
     await shot('home');
+    if (process.env.PHOTO_TEST)
+      return await require('./photos.cjs')({ p, out, click, shot, files, errors });
+    if (process.env.LIVE_TEST)
+      return await require('./live.cjs')({ p, out, click, shot, files, errors });
+    if (process.env.CREATIVE_TEST)
+      return await require('./creative.cjs')({ p, out, click, shot, files, errors });
     await click('dismiss');
     await shot('start');
     await click('Templates');
@@ -185,6 +201,7 @@ const server = http.createServer((req, res) => {
       'Restored',
       await p.evaluate(() => [P.name, uploads.length, P.layers.length, media[uploads[0]]?.width]),
     );
+    await click('Photos');
     await click('addClip');
     await p.locator('#clipFile').setInputFiles(out + '/clip.mp4');
     await p.waitForFunction(() => !busy && clipLayers().length === 1);

@@ -105,7 +105,7 @@ function clipTools(o) {
     '</div>' +
     '<p>Clip length ' +
     (duration / 10).toFixed(1) +
-    ' s · Silent video layer</p>' +
+    ' s · Choose audio during export</p>' +
     range({ ...o, trim: o.trim || 0 }, 'trim', 'Start (0.1 s)', 0, duration - 1) +
     range({ ...o, end: o.end || duration }, 'end', 'End (0.1 s)', 1, duration) +
     range({ ...o, speed: o.speed || 100 }, 'speed', 'Speed %', 25, 250)
@@ -199,12 +199,14 @@ function motionOptions() {
       ).join('') +
       '</select><select id="quality" aria-label="Resolution"><option value="720">720 px wide</option><option value="1080">1080 px wide</option></select>' +
       '<label>Duration <output>6 s</output><input type="range" id="length" min="1" max="30" value="6"></label>' +
-      '<p>Silent video · 24 fps. MP4 where supported, otherwise WebM. Keep the editor open while rendering.</p>' +
+      soundOptions() +
+      '<p>24 fps. MP4 where supported, otherwise WebM. Keep the editor open while rendering.</p>' +
       btn('record', 'Export video', 'video', 'wide primary') +
       (window.FliqDevice ? btn('shareMovie', 'Save & share video', 'upload', 'wide soft') : '') +
       btn('stopExport', 'Cancel', '', 'wide outline') +
       '<p id="movieStatus"></p></div>',
   );
+  soundEvents();
   $('#length').oninput = (e) => (e.target.previousElementSibling.textContent = e.target.value + ' s');
 }
 async function muxer() {
@@ -243,12 +245,24 @@ async function movie(mode, width, secs, status) {
   try {
     videoConfig = (await VideoEncoder.isConfigSupported(config)).supported;
   } catch {}
-  if (!videoConfig) return realtimeMovie(c, mode, width, secs, status);
+  const audio = await makeAudio(secs);
+  if (!videoConfig || (audio && !audio.config))
+    return realtimeMovie(c, mode, width, secs, status, audio);
   const { Muxer, ArrayBufferTarget } = await muxer();
   const target = new ArrayBufferTarget(),
     writer = new Muxer({
       target,
       video: { codec: 'avc', width, height: config.height },
+      ...(audio
+        ? {
+            audio: {
+              codec: audio.config.codec === 'opus' ? 'opus' : 'aac',
+              numberOfChannels: 2,
+              sampleRate: 48000,
+            },
+            firstTimestampBehavior: 'offset',
+          }
+        : {}),
       fastStart: 'in-memory',
     });
   let error;
@@ -280,13 +294,14 @@ async function movie(mode, width, secs, status) {
     }
     await encoder.flush();
     if (error) throw error;
+    if (audio) await encodeMix(audio, writer);
     writer.finalize();
     return new Blob([target.buffer], { type: 'video/mp4' });
   } finally {
     if (encoder.state !== 'closed') encoder.close();
   }
 }
-async function realtimeMovie(c, mode, width, secs, status) {
+async function realtimeMovie(c, mode, width, secs, status, audio) {
   if (!window.MediaRecorder || !c.captureStream)
     throw Error('Video export needs a newer System WebView.');
   let failure = Error('No supported video encoder.');
@@ -294,7 +309,7 @@ async function realtimeMovie(c, mode, width, secs, status) {
     if (!MediaRecorder.isTypeSupported(type)) continue;
     if (cancelExport) throw Error('Export cancelled');
     try {
-      const file = await captureMovie(c, mode, width, secs, status, type);
+      const file = await captureMovie(c, mode, width, secs, status, type, audio);
       // Some WebViews advertise support but finalize an empty video.
       // Decode the first frame before committing the file to MediaStore.
       const probe = document.createElement('video');
@@ -321,18 +336,28 @@ async function realtimeMovie(c, mode, width, secs, status) {
   }
   throw failure;
 }
-async function captureMovie(c, mode, width, secs, status, type) {
+async function captureMovie(c, mode, width, secs, status, type, audio) {
   await seekClips(0);
   motionFrame(c, mode, width, 0);
   const stream = c.captureStream(24),
     parts = [];
-  let recorder;
+  let recorder, ctx, soundtrack;
   try {
+    if (audio) {
+      ctx = new AudioContext({ sampleRate: 48000 });
+      await ctx.resume();
+      const output = ctx.createMediaStreamDestination();
+      soundtrack = ctx.createBufferSource();
+      soundtrack.buffer = audio.mix;
+      soundtrack.connect(output);
+      stream.addTrack(output.stream.getAudioTracks()[0]);
+    }
     recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 5500000 });
     recorder.ondataavailable = (e) => {
       if (e.data.size) parts.push(e.data);
     };
     recorder.start();
+    soundtrack?.start();
     stream.getVideoTracks()[0]?.requestFrame?.();
     if (clipLayers().length) playClips();
     const start = performance.now();
@@ -353,6 +378,7 @@ async function captureMovie(c, mode, width, secs, status, type) {
     stopMotion();
     if (recorder && recorder.state !== 'inactive') recorder.stop();
     stream.getTracks().forEach((t) => t.stop());
+    if (ctx) await ctx.close();
   }
 }
 async function recordMotion(share = false) {

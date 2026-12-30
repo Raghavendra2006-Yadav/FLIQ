@@ -20,7 +20,7 @@ public final class ExportBridge {
     private final ArrayList<Uri> images = new ArrayList<>();
     private Uri pending;
     private OutputStream stream;
-    private boolean picture, video;
+    private boolean picture, video, project;
     private long remaining;
     private final long maxBytes = 300L * 1024 * 1024;
 
@@ -51,6 +51,7 @@ public final class ExportBridge {
                 .replaceAll("[^\\p{L}\\p{N} _-]", "_").trim();
         if (stem.length() > 68) stem = stem.substring(stem.length()-68);
         if (stem.isEmpty()) stem = "FLIQ";
+        project = extension.equals(".fliq");
         picture = type.startsWith("image/");
         video = type.startsWith("video/");
         String folder = video ? Environment.DIRECTORY_MOVIES : picture ? Environment.DIRECTORY_PICTURES : Environment.DIRECTORY_DOWNLOADS;
@@ -100,7 +101,7 @@ public final class ExportBridge {
             ContentValues done = new ContentValues();
             done.put(MediaColumns.IS_PENDING, 0);
             if (resolver.update(pending, done, null, null) < 1) throw new IOException("Cannot publish file");
-            if ((picture || video) && images.size() < 20) images.add(pending);
+            if ((picture || video || project) && images.size() < 20) images.add(pending);
             pending = null;
             return true;
         } catch (Exception problem) {
@@ -121,23 +122,40 @@ public final class ExportBridge {
         remaining = 0;
     }
 
-    @JavascriptInterface public synchronized boolean share() {
+    @JavascriptInterface public synchronized boolean share() { return send(null); }
+
+    @JavascriptInterface public synchronized boolean social(String destination) {
+        if (project) return false;
+        if ("instagram".equals(destination)) return send("com.instagram.android");
+        if ("tiktok".equals(destination)) return send("com.zhiliaoapp.musically");
+        return false;
+    }
+
+    private boolean send(String destination) {
         if (images.isEmpty()) return false;
         ArrayList<Uri> selected = new ArrayList<>(images);
-        boolean isVideo = video;
+        boolean isVideo = video, isProject = project;
         activity.runOnUiThread(() -> {
             boolean multi = selected.size() > 1;
             Intent send = new Intent(multi ? Intent.ACTION_SEND_MULTIPLE : Intent.ACTION_SEND);
-            send.setType(isVideo ? "video/*" : "image/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            send.setType(isProject ? "application/octet-stream" : isVideo ? "video/*" : "image/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             ClipData clip = ClipData.newRawUri("FLIQ", selected.get(0));
             for (int i=1; i<selected.size(); i++) clip.addItem(new ClipData.Item(selected.get(i)));
             send.setClipData(clip);
             if (multi) send.putParcelableArrayListExtra(Intent.EXTRA_STREAM, selected);
             else send.putExtra(Intent.EXTRA_STREAM, selected.get(0));
             try {
-                activity.startActivity(Intent.createChooser(send, "Share your carousel"));
+                if (destination != null) {
+                    try {
+                        activity.startActivity(new Intent(send).setPackage(destination));
+                        return;
+                    } catch (RuntimeException unavailable) {
+                        Toast.makeText(activity, "Choose a compatible app to share.", Toast.LENGTH_SHORT).show();
+                    }
+                }
+                activity.startActivity(Intent.createChooser(send, isProject ? "Share editable project" : "Share your carousel"));
             } catch (RuntimeException ex) {
-                Toast.makeText(activity, "Saved to Pictures/FLIQ. No sharing app available.", Toast.LENGTH_LONG).show();
+                Toast.makeText(activity, "File saved. No sharing app available.", Toast.LENGTH_LONG).show();
             }
         });
         return true;

@@ -14,7 +14,14 @@ const fxNames = [
   'Noir',
   'Soft glow',
   'Dusk',
+  'Gems',
+  'Motion',
+  'Paper',
+  'Night flash',
+  'Sticker',
+  'Sunset',
 ];
+const usesVision = (id) => id < 6 || id >= 14;
 let modelPromise, maskCache, effectSession;
 const tick = () => new Promise((resolve) => setTimeout(resolve, 10));
 function bitmap(w, h) {
@@ -83,6 +90,7 @@ async function portraitMasks(im) {
   }
 }
 function fxRender(im, e) {
+  if (e.id >= 14) return compositePortrait(im, e);
   const w = im.width,
     h = im.height,
     c = bitmap(w, h),
@@ -208,7 +216,7 @@ function effects(o, initial = 6) {
     '<div id="fxImage"></div><div class="row fxTitle"><b id="fxTitle"></b>' +
       btn('compare', 'Hold original', '', 'soft') +
       '</div><div class="fxList">' +
-      fxNames.map((name, i) => btn('fx:' + i, name, '', i < 6 ? 'aiFx' : '')).join('') +
+      fxNames.map((name, i) => btn('fx:' + i, name, '', usesVision(i) ? 'aiFx' : '')).join('') +
       '</div><div id="fxAdjust"><label id="fxTone">Tint <input id="tint" type="color" value="#b56349"></label><label id="fxPower">Strength <input id="power" type="range" min="0" max="100" value="83"></label></div><p id="fxMessage"></p><div class="row fill">' +
       btn('fxDownload', 'PNG', 'download', 'soft', 'Save effect as PNG') +
       btn('fxDuplicate', 'New layer', '', 'outline') +
@@ -232,7 +240,7 @@ function effects(o, initial = 6) {
     if (session.result && $('#fxImage')) $('#fxImage').replaceChildren(session.result);
   };
   session.thumb = scaledImage(im, 100);
-  effectThumbs(session, 0, 14);
+  effectThumbs(session, 0, fxNames.length);
   updateEffect(initial);
   const list = $('.fxList');
   list.scrollLeft = Math.max(0, list.children[initial].offsetLeft - list.children[0].offsetLeft - 90);
@@ -243,27 +251,36 @@ async function updateEffect(id) {
   s.id = id;
   s.result = null;
   const live = () => dialog.open && effectSession === s && sequence === s.seq && $('#fxMessage');
-  $('#fxTitle').textContent = (id < 6 ? 'AI · ' : '') + fxNames[id];
-  $('#fxTone').hidden = !(id >= 3 && id <= 5);
+  $('#fxTitle').textContent = (usesVision(id) ? 'AI · ' : '') + fxNames[id];
+  $('#fxTone').hidden = ![3, 4, 5, 14, 16, 18].includes(id);
   $('#fxPower').hidden = id === 0 || id === 3;
   $$('.fxList button').forEach((b, i) => b.classList.toggle('active', id === i));
   const controls = $$('[data-act=fxApply],[data-act=fxDuplicate],[data-act=fxDownload]');
   controls.forEach((b) => (b.disabled = true));
   try {
-    if (id < 6 && !s.masks) {
+    if (id === 14 && !s.faces) {
+      $('#fxMessage').textContent = 'Locating eyes on this device…';
+      await tick();
+      if (!live()) return;
+      s.faces = await facePoints(s.im);
+      if (live()) effectThumbs(s, 14, 15);
+    }
+    if (usesVision(id) && id !== 14 && !s.masks) {
       $('#fxMessage').textContent = 'Finding people on this device…';
       await tick();
       if (!live()) return;
       s.masks = await portraitMasks(s.im);
-      if (live()) effectThumbs(s, 0, 6);
+      if (live()) {
+        effectThumbs(s, 0, 6);
+        effectThumbs(s, 15, fxNames.length);
+      }
     }
     if (!live()) return;
     s.result = fxRender(s.small, s);
     $('#fxImage').replaceChildren(s.result);
-    $('#fxMessage').textContent =
-      id < 6
-        ? 'On-device AI · Check fine edges before applying.'
-        : 'Photo treatment · Your original stays in Photos.';
+    $('#fxMessage').textContent = usesVision(id)
+      ? 'On-device AI · Check fine edges before applying.'
+      : 'Photo treatment · Your original stays in Photos.';
     controls.forEach((b) => (b.disabled = false));
   } catch (err) {
     console.warn(err);
@@ -282,7 +299,7 @@ async function keepEffect(copy) {
   try {
     $('#fxMessage').textContent = 'Applying effect…';
     await tick();
-    const c = fxRender(scaledImage(s.im, 2200), s),
+    const c = fxRender(scaledImage(await sourceFor(s.o.src), 2200), s),
       id = 'u' + crypto.randomUUID();
     const blob = await imageBlob(c, 'image/png');
     await data('put', id, blob);
@@ -326,7 +343,7 @@ async function saveEffectPNG() {
   const controls = $$('dialog button,dialog input');
   controls.forEach((b) => (b.disabled = true));
   try {
-    const c = fxRender(scaledImage(s.im, 2200), s);
+    const c = fxRender(scaledImage(await sourceFor(s.o.src), 2200), s);
     const file = await imageBlob(c, 'image/png'),
       name = nameBase() + '-' + fxNames[s.id] + '.png';
     if (window.FliqDevice) {

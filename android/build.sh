@@ -31,7 +31,7 @@ if [[ ! -e "$keyDir/fliq.p12" ]]; then
           -dname 'CN=FLIQ Android, O=FLIQ Studio, C=IN'
     )
 fi
-output=out/FLIQ-2.0.apk
+output=out/FLIQ-3.0.apk
 "$tools/apksigner" sign --ks "$keyDir/fliq.p12" --ks-key-alias fliq --ks-pass "file:$keyDir/fliq.pass" \
   --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled true \
   --v4-signing-enabled false --out "$output" out/aligned.apk

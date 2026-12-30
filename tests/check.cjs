@@ -49,7 +49,7 @@ assert.equal(crc32(Buffer.from('123456789')), 0xcbf43926);
 });
 
 // Every valid number of slides for a selection size must give a complete,
-// ordered, bounded layout, including a full 40-photo batch.
+// ordered, bounded layout, including a full 50-photo batch.
 const { media, arrangePhotos } = vm.runInNewContext(
   read('art.js') +
     '\n' +
@@ -58,11 +58,11 @@ const { media, arrangePhotos } = vm.runInNewContext(
     read('arrange.js').split('function paperTone')[0] +
     ';({media,arrangePhotos})',
 );
-const ids = Array.from({ length: 40 }, (_, i) => i);
+const ids = Array.from({ length: 50 }, (_, i) => i);
 for (const id of ids) media[id] = { width: 400 + id * 40, height: 1300 - id * 24 };
 let tested = 0;
-for (let n = 1; n <= 40; n++) {
-  for (let j = Math.ceil(n / 4); j <= Math.min(20, n); j++) {
+for (let n = 1; n <= 50; n++) {
+  for (let j = Math.ceil(n / 9); j <= Math.min(20, n); j++) {
     const photos = ids.slice(0, n);
     const p = arrangePhotos(photos, j, j % 6, n % 2 ? 60 : 0, '#fffaf1');
     assert.deepEqual(

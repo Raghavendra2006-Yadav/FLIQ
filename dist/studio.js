@@ -37,7 +37,7 @@ function startStudio() {
   $('#brand').onkeydown = (e) => {
     if (e.key === 'Enter') studioHome();
   };
-  if (!getLocal('seen', false) && mobile()) studioHome();
+  if (!getLocal('seen3', false) && mobile()) studioHome();
 }
 function studioHome() {
   stopMotion();
@@ -54,12 +54,15 @@ function studioHome() {
       '</div><div class="tooltiles">' +
       btn('beginPhoto', 'New design', 'plus') +
       btn('aiNew', 'AI portrait', 'adjust') +
-      btn('newMovie', 'Video', 'video') +
+      btn('myLayouts', 'My layouts', 'layers') +
       btn('makeFeed', 'Feed grid', 'templates') +
       btn('panoramaNew', 'Panorama', 'slides') +
       btn('projects', 'Projects', 'layers') +
+      btn('concept', 'AI templates', 'templates') +
+      btn('brandKit', 'Brand kit', 'edit') +
+      btn('review', 'Review', 'upload') +
       '</div>' +
-      btn('autoNew', 'Auto layout from photos', 'templates', 'wide outline autoHome') +
+      btn('autoNew', 'Create with up to 50 photos', 'photos', 'wide primary autoHome') +
       '<div class="row sectionbar"><h3>Explore templates</h3>' +
       btn('explore', 'See all ' + covers.length) +
       '</div><div id="explore"></div><div class="row fill">' +
@@ -76,7 +79,7 @@ function studioHome() {
     $('#explore').append(b);
   }
   try {
-    localStorage.setItem('fliq-seen', 'true');
+    localStorage.setItem('fliq-seen3', 'true');
   } catch {}
 }
 async function projects() {
@@ -261,14 +264,30 @@ function studioAction(a, b, i, o, el) {
       query = '';
       openTab('Templates');
       break;
+    case 'currentOrder': {
+      const picks = photos()
+        .filter((o) => !isClip(o.src) && o.role !== 'Logo' && media[o.src])
+        .map((o) => o.src);
+      if (!picks.length || picks.length > 50) {
+        toast('Select 1 to 50 photos.');
+        break;
+      }
+      currentBatch = picks;
+      retryBatch = null;
+      orderGallery();
+      break;
+    }
+    case 'quickLayout':
     case 'autoNew':
       dialog.close();
+      retryBatch = null;
       pick('auto');
       break;
     case 'autoApply':
       useLayout();
       break;
     case 'beginPhoto':
+      retryBatch = null;
       dialog.close();
       pick('new');
       break;

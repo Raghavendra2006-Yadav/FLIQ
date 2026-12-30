@@ -177,3 +177,62 @@ input[type=range]{margin:16px 0}
 .autoHome{margin-top:9px;color:#ffab88}
 #autoPreview{display:flex;gap:4px;overflow-x:auto;scroll-snap-type:x proximity;margin-bottom:12px}
 #autoPreview canvas{max-width:88%;height:min(28dvh,230px);object-fit:contain;flex:none;scroll-snap-align:start}
+
+@font-face{font-family:abrilfatface;src:url(vendor/abril-fatface.woff2) format("woff2")}
+@font-face{font-family:anton;src:url(vendor/anton.woff2) format("woff2")}
+@font-face{font-family:bangers;src:url(vendor/bangers.woff2) format("woff2")}
+@font-face{font-family:cormorantgaramond;src:url(vendor/cormorant-garamond.woff2) format("woff2")}
+@font-face{font-family:dancingscript;src:url(vendor/dancing-script.woff2) format("woff2")}
+@font-face{font-family:lobster;src:url(vendor/lobster.woff2) format("woff2")}
+@font-face{font-family:montserrat;src:url(vendor/montserrat.woff2) format("woff2")}
+@font-face{font-family:notosansdevanagari;src:url(vendor/noto-sans-devanagari.woff2) format("woff2")}
+@font-face{font-family:oswald;src:url(vendor/oswald.woff2) format("woff2")}
+@font-face{font-family:pacifico;src:url(vendor/pacifico.woff2) format("woff2")}
+@font-face{font-family:permanentmarker;src:url(vendor/permanent-marker.woff2) format("woff2")}
+@font-face{font-family:spacegrotesk;src:url(vendor/space-grotesk.woff2) format("woff2")}
+
+.proRow{margin:9px 0 16px}
+.proRow button{padding:10px 4px}
+.washes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:14px 0}
+.washes button{height:63px;color:#fff;text-shadow:0 1px 4px #000,0 0 9px #000;font-weight:bold;font-size:.8rem;padding:2px}
+.textures img{background:#484549;object-fit:cover;width:100%;aspect-ratio:1.4;display:block;border-radius:8px;margin-bottom:6px}
+#kitSample{display:flex;justify-content:center;gap:8px;align-items:center;min-height:106px;padding:12px;border-radius:12px;text-align:center;overflow-wrap:anywhere}
+#kitSample canvas{max-width:30%;object-fit:contain}
+#conceptPreview{display:flex;overflow:auto;gap:5px;border-radius:9px;margin:12px auto}
+#conceptPreview canvas{height:min(300px,34dvh)}
+#caption{width:100%;margin:12px 0}
+#customDesigns .row{margin-top:14px}
+#customDesigns button:first-child{white-space:normal;overflow-wrap:anywhere;text-align:left;padding:0}
+#customDesigns canvas{width:70px;border-radius:7px}
+.note{background:#303034;border-radius:10px;padding:12px;margin-top:10px;overflow-wrap:anywhere}
+.note p{white-space:pre-line}
+#note{min-height:80px;width:100%}
+#by{max-width:56%}
+#kitName{width:100%}
+#note,#by,#kitName,#caption{border-radius:9px;background:#37373c;padding:12px}
+@media(max-height:850px){dialog .heroArt canvas{max-height:16dvh}.tooltiles button{padding:11px 0;gap:5px}#heroName{margin:9px 0 11px}.sectionbar{margin:8px 0 4px}}
+
+#liveMark{font-weight:bold;color:#94dfb0;padding:6px 4px;font-size:.74rem}
+#pairing textarea{width:100%;min-height:70px;font:12px monospace;user-select:text}
+#soundTools input[type=number]{width:100%;display:block;padding:7px;background:#39393d}
+#musicFile{max-width:100%;font-size:13px}
+#soundTools input[type=checkbox]{width:auto}
+@media(max-height:870px){.tooltiles button{padding:8px 0}.tooltiles svg{width:21px;height:21px}#explore button{width:90px}}
+
+#orderGallery{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;max-height:52dvh;overflow:auto;margin:12px 0 16px;padding:3px}
+#orderGallery button{display:block;border-radius:6px;position:relative;aspect-ratio:1;padding:0;overflow:hidden}
+#orderGallery img{width:100%;height:100%;object-fit:cover}
+#orderGallery button:after{content:attr(data-number);position:absolute;bottom:1px;left:1px;background:#111b;font-size:11px;padding:2px 3px;border-radius:4px}
+#orderGallery .picked{outline:3px solid var(--hot);opacity:.65}
+#autoPreview{scrollbar-width:thin}
+.batchCount{margin:10px 0 13px}
+.batchCount button{padding:8px;font-size:.8rem}
+.batchCount b{margin-right:auto;font-size:.88rem}
+#batchStatus{font-size:.8rem;color:var(--dim)}
+#styles{margin:14px 0}
+#styles button.active{background:#ff875d;color:#191516;font-weight:bold}
+#styles+.row{margin:2px 0 5px;gap:20px}
+#styles+.row label{min-width:0}
+#importBar{width:100%;height:9px;accent-color:var(--hot)}
+#autoPreview+.row{gap:5px}
+@media(max-height:740px){#autoPreview canvas{height:22dvh}}

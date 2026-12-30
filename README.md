@@ -1,29 +1,47 @@
-# FLIQ Studio 2.0
+# FLIQ Studio 3.0
 
-A local photo, collage and carousel editor. The Android build includes its editor, fonts, sample images, portrait model and video tools. No account, subscription, watermark or internet permission is required.
+A local photo, collage and carousel editor. The Android build includes its editor, fonts, sample images, portrait model and video tools. Editing and AI run on the device without an account or subscription. Exports have no watermark. Android requests network access for optional peer editing.
 
 ## Android and migration
 
-Use Android 10 or later with a current Android System WebView. Studio has a new app ID (`com.raghavendra.fliq.studio`) and signing identity. It installs alongside FLIQ 1.0. To bring a project across, tap the title in 1.0, choose **Download project**, then **Open project** in Studio and select the saved `.fliq` file. Keep the original app until you have verified your drafts. A backup contains the active design and imported media used in its layers. It does not transfer every saved copy, unused upload or favorite.
+Use Android 10 or later with a current Android System WebView. Studio 3.0 keeps the 2.0 app ID and can update 2.0 when signed with the same key. Compared with 1.0, Studio has a separate app ID (`com.raghavendra.fliq.studio`) and signing identity. It installs alongside FLIQ 1.0. To bring a project across, tap the title in 1.0, choose **Download project**, then **Open project** in Studio and select the saved `.fliq` file. Keep the original app until you have verified your drafts. A backup contains the active design and imported media used in its layers. It does not transfer every saved copy, unused upload or favorite.
+
+## Photo story
+
+1. Tap the orange logo and choose **Create with up to 50 photos**. If the system picker caps the selection earlier, choose **Add** in the preview to complete the set. Reorder shows thumbnails in the order received from the picker. Tap two to swap or use Reverse.
+2. Pick a style, spacing, slide count and ratio. A set of 50 pictures fits on 6–20 slides. Seamless shifts frame boundaries across consecutive slides. Other styles include Zine, Scrapbook, Booth, Instant, Album, Film, Mono, Clean and Rounded. Swipe through the preview before choosing **Use layout**.
+3. Pinch inside a picture to zoom its crop. Adjust controls the position in the frame. The slide menu can move slides left and right. Try **My layouts** to turn a design into a reusable personal template.
+4. Large batches use reduced previews. Photos are normalized at import to a maximum long edge of 2048 px for large selections or 2800 px for small ones. Still export decodes higher-resolution copies only when needed. Keep the original files separately.
 
 ## Editing
 
 Tap the orange FLIQ logo to reopen Studio home.
 
-- **Auto layout from photos** keeps the selected order. Choose 1–40 pictures and adjust the number of slides, spacing, aspect ratio and paper color. It chooses a sequence of grids that reduces cropping. The suggested paper color is sampled from your pictures. Each frame stays editable.
+- **Auto layout from photos** keeps the selected order. Choose 1–50 pictures and adjust the number of slides, spacing, aspect ratio and paper color. It chooses a sequence of grids that reduces cropping. The suggested paper color is sampled from your pictures. Each frame stays editable.
 - **Templates** includes 27 original designs and 216 variants from 18 themes × 12 layout sequences. Search, filter or tap a heart to save a favorite. Add photos fills frames in order. Check for unused sample frames before export.
 - **AI portrait** opens Cutout. The local MediaPipe selfie segmenter estimates masks for a person, hair and clothing. Try Lens blur, Color pop, Studio background, Hair tint and Outfit tint. Hold the original to compare. Apply, add a new layer or save the processed image as a PNG. Cutouts preserve transparency. For a person-aware crop, select a photo and choose **Adjust → AI · Center person**. Check fine hair, fingers, clothing and group portraits before sharing.
 - **Photo treatments** include Golden hour, Instant film, Disposable, Flash, Auto light, Noir, Soft glow and Dusk. These use image processing. They are independent of the segmentation model.
 - **Layers** support movement across slide boundaries, rotation, cropping, frames, shape masks, text outlines and highlights. Elements includes eight emoji packs. Their appearance depends on the device font.
-- **Video** adds silent layers with trim, speed and looping preview. Try short H.264 MP4 files up to 80 MB each. Copies of one source share playback. Use distinct imports for independent timing.
+- **AI templates** uses a local image classifier on the first picture. It suggests a theme with its own editable heading, sticker, fonts and colors. It does not generate new images or infer a precise location.
+- **Adjust → AI split** creates separate person and background layers. Hidden background areas are approximated from nearby pixels. **Text behind** places editable text between the original and a cutout. In Effects studio try Gems (face landmarks), Motion, Paper, Night flash, Sticker or Sunset.
+- **Brand kit** stores palettes, typefaces and logos on this device. Apply a kit to a design or place a logo on every slide. Use Background for linear and radial gradients. Elements adds 12 overlays. Adjust the blend mode and opacity in layer editing.
+- **Video** adds layers with trim, speed and looping preview. Try short H.264 MP4 files up to 80 MB each. Copies of one source share playback. Use distinct imports for independent timing.
 - **Feed grid** splits one picture into three columns and 1–4 rows. Choose square, 3:4 or 4:5 tiles. Adjust the crop and post the numbered tiles starting at 01, the bottom right. Pinned posts and profile cropping may change the result.
 - **My projects** saves local copies. Auto-save stores the current design in IndexedDB. Download backups before clearing app data or switching devices. Large projects can run into memory or storage limits.
 
 ## Export
 
 - Choose JPG or PNG for numbered slides, a single still or a panorama of up to 12 slides. A carousel can have up to 20 slides at 1080 px per slide. Videos become stills in these exports.
-- Motion export offers one slide, a continuous swipe or a slideshow, 1–30 seconds at 720 or 1080 px wide. The WebCodecs path writes silent H.264 MP4 at 24 fps. Real-time recording can fall back to WebM and frame rate depends on the device. Keep Studio open during rendering.
+- Motion export offers one slide, a continuous swipe or a slideshow, 1–30 seconds at 720 or 1080 px wide. The WebCodecs path writes H.264 MP4 at 24 fps. Sound is optional. Select a clip track or local audio file for that export. Codec availability varies by device. Real-time recording can fall back to WebM and frame rate depends on the device. Keep Studio open during rendering.
 - Android saves images to `Pictures/FLIQ`, videos to `Movies/FLIQ`, and ZIP and project files to `Download/FLIQ`. The Android share sheet opens when you request sharing.
+
+## Project review
+
+Comments and resolution state travel inside editable project copies. Only share them with people who should receive the project's source media. Instagram and TikTok actions ask Android to launch a compatible target with the exported images. Posting requires confirmation in the receiving app.
+
+**Live editing** is experimental. Open the same design on both devices. On a trusted Wi-Fi network, create a private invitation in Review, paste it on the second device, and send the answer back. The invitation contains local network details and expires after four minutes. Both editors must keep the project open. Only existing-layer adjustments, captions, colors and review notes sync. Layer additions, reordering, slide count changes or new source pictures end the session. Use file sharing for these changes. Concurrent changes to one field can overwrite each other.
+
+There is no central storage or connection relay. WebView support and Wi-Fi isolation can prevent pairing. The isolated build runner verified synchronization messages with a test transport. It had no usable network interface for WebRTC pairing. Physical Android pairing and system integrations still require device testing.
 
 ## Local web build
 
@@ -46,13 +64,19 @@ node tests/android.cjs
 bash android/build.sh
 ```
 
-Output is `android/out/FLIQ-2.0.apk`. The first build creates a private signing key under `~/.local/share/fliq-studio-signing`. Set FLIQ_KEY_DIR to an absolute private directory to use a different location. Back up the key and password securely outside this repository. Updates require the same signing identity.
+Output is `android/out/FLIQ-3.0.apk`. The first build creates a private signing key under `~/.local/share/fliq-studio-signing`. Set FLIQ_KEY_DIR to an absolute private directory to use a different location. Back up the key and password securely outside this repository. Updates require the same signing identity.
 
 For browser integration tests after building, install Playwright and ffmpeg with libx264, then supply a path to an H.264-capable Chromium.
 
 ```sh
 npm install --no-save --package-lock=false playwright
-CHROME_BIN=/path/to/chrome node tests/studio.cjs
+export CHROME_BIN=/path/to/chrome
+node tests/studio.cjs
+PHOTO_TEST=1 node tests/studio.cjs
+CREATIVE_TEST=1 node tests/studio.cjs
+LIVE_TEST=1 TEST_SYNC_ONLY=1 node tests/studio.cjs
+# On a network-capable runner, test peer connections
+LIVE_TEST=1 node tests/studio.cjs
 ```
 
 The test uses staged Android assets, a local test server and a mock native bridge. It checks template selection, portrait inference, cutout alpha, PNG, numbered slides, grid tiles, saved projects, MP4, backup restore, auto layout and the MediaRecorder fallback. It writes examples to a temporary directory.
@@ -68,4 +92,4 @@ The browser test and built-in checks do not verify Android picker, MediaStore or
 
 ## Credits
 
-FLIQ is an independent implementation with original templates and AI-generated sample photos. Font licenses are in `dist/fonts/`. The asset script bundles MediaPipe Tasks Vision and the selfie multiclass model from Google, plus mp4-muxer. Runtime license files are included in the generated vendor directory. No SCRL source code or paid template assets are included.
+FLIQ is an independent implementation with original templates and AI-generated sample photos. Font licenses are in `dist/fonts/`. The asset script bundles MediaPipe Tasks Vision and the selfie multiclass model, face landmarker and EfficientNet Lite0 from Google, plus mp4-muxer and 12 additional Fontsource families. Runtime license files are included in the generated vendor directory. No SCRL source code or paid template assets are included.

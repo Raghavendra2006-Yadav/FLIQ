@@ -7,12 +7,12 @@ function status(ok){$('#saved').innerHTML=icon(ok?'cloud':'help');$('#saved').ti
 async function save(){try{await data('put','current',{P,uploads});status(true)}catch{status(false)}}
 function commit(rebuild=false,side=false){
 let v=JSON.stringify(P)
-if(v!=snapshot){if(snapshot){historyBack.push(snapshot);if(historyBack.length>70)historyBack.shift()}snapshot=v;historyNext=[];save()}
+if(v!=snapshot){if(snapshot){historyBack.push(snapshot);if(historyBack.length>70)historyBack.shift()}snapshot=v;historyNext=[];save();sendEdit()}
 refresh(rebuild,side)
 }
 function undo(forward=false){
 let stack=forward?historyNext:historyBack;if(!stack.length)return
-;(forward?historyBack:historyNext).push(snapshot);snapshot=stack.pop();P=JSON.parse(snapshot);sel=null;zoom=0;save();if(tab=='Edit')tab='Templates';refresh(true,true)
+;(forward?historyBack:historyNext).push(snapshot);snapshot=stack.pop();P=JSON.parse(snapshot);sel=null;zoom=0;save();sendEdit();if(tab=='Edit')tab='Templates';refresh(true,true)
 }
 function refresh(rebuild=false,side=false){
 page=clamp(page,0,P.n-1)
@@ -49,7 +49,7 @@ Object.assign(el.style,{left:(g.x-g.w/2)*s+'px',top:(g.y-g.h/2)*s+'px',width:g.w
 }
 function quick(){
 let o=get()
-$('#quick').innerHTML=o?(o.locked?btn('lock','Unlock','unlock'):((o.kind=='photo'?btn('replace','Replace','photos')+sep:'')+(o.kind==='photo'&&!isClip(o.src)?btn('effects','AI','','aiButton','Effects studio'):'')+btn('Edit',o.kind=='photo'?'Adjust':'Edit',o.kind=='photo'?'adjust':'edit')+sep+btn('copy','','copy','','Duplicate')+btn('delete','','trash','','Delete')))+btn('clear','','close','','Deselect'):btn('fill','Add photos','photos')+sep+btn('addClip','Video','video')+sep+btn('addPage','Add slide','plus')
+$('#quick').innerHTML=o?(o.locked?btn('lock','Unlock','unlock'):((o.kind=='photo'?btn('replace','Replace','photos')+sep:'')+(o.kind==='photo'&&!isClip(o.src)?btn('effects','AI','','aiButton','Effects studio'):'')+btn('Edit',o.kind=='photo'?'Adjust':'Edit',o.kind=='photo'?'adjust':'edit')+sep+btn('copy','','copy','','Duplicate')+btn('delete','','trash','','Delete')))+btn('clear','','close','','Deselect'):btn('fill','Add photos','photos')+sep+btn('quickLayout','Layout','templates')+sep+btn('addPage','Add slide','plus')
 $$('.toolgroup button').forEach((b,j)=>b.classList.toggle('active',!!j==pan));stage.classList.toggle('panning',pan)
 }
 function tplList(){templateList()}
@@ -60,22 +60,22 @@ $$('nav button').forEach(b=>b.classList.toggle('active',panelOpen()&&b.dataset.a
 $('#panelhead').innerHTML='<span>'+esc(t)+'</span>'+btn('collapse','',mobile()?'close':'collapse','','Close panel')
 panel.scrollTop=0
 if(tab=='Templates'){
-panel.innerHTML='<div class="search">'+icon('search')+'<input type="search" placeholder="Search templates" aria-label="Search templates" value="'+esc(query)+'"></div><div class="chips">'+['All','Saved','Travel','Film','Minimal','Grid','Wedding','Party','Memories','Scrapbook','Food','Fashion'].map(c=>btn('cat:'+c,c,'','chip'+(category==c?' active':''))).join('')+'</div><div class="grid" id="tplList"></div>'
+panel.innerHTML='<div class="search">'+icon('search')+'<input type="search" placeholder="Search templates" aria-label="Search templates" value="'+esc(query)+'"></div><div class="chips">'+['All','Saved','Travel','Film','Minimal','Grid','Wedding','Party','Memories','Scrapbook','Food','Fashion'].map(c=>btn('cat:'+c,c,'','chip'+(category==c?' active':''))).join('')+'</div><div class="row fill proRow">'+btn('concept','AI templates','','soft')+btn('myLayouts','My layouts','','outline')+'</div><div class="grid" id="tplList"></div>'
 $('.search input').oninput=e=>{query=e.target.value;limit=18;tplList()}
 $('.chips').onwheel=e=>{if(e.deltaY){e.preventDefault();e.currentTarget.scrollLeft+=e.deltaY}}
 $('.chip.active')?.scrollIntoView({block:'nearest',inline:'nearest'});tplList()
 }else if(tab=='Photos'){
-panel.innerHTML=btn('fill','Upload photos','upload','primary wide')+btn('autoNew','Auto layout','templates','soft wide')+btn('addClip','Add video layer','video','outline wide')+'<p>Choose several photos to fill your frames in order. Tap a photo below to '+(o?.kind=='photo'?'replace the selection.':'add a layer.')+'</p>'+btn('addPhoto','Add as new layer','plus','outline wide')+'<h3>Your photos</h3><div id="mine" class="grid"></div><h3>Sample photos</h3><div id="samples" class="grid"></div>'
+panel.innerHTML=btn('fill','Upload photos','upload','primary wide')+btn('autoNew','Auto layout','templates','soft wide')+btn('currentOrder','Rearrange project photos','shuffle','wide soft')+btn('addClip','Add video layer','video','outline wide')+'<p>Pick up to 50 photos. Fill a template or use Auto layout to arrange the full set. Tap a photo below to '+(o?.kind=='photo'?'replace the selection.':'add a layer.')+'</p>'+btn('addPhoto','Add as new layer','plus','outline wide')+'<h3>Your photos</h3><div id="mine" class="grid"></div><h3>Sample photos</h3><div id="samples" class="grid"></div>'
 if(!uploads.length)$('#mine').innerHTML='<span class="hint" style="grid-column:span 2">Your photos stay in this browser.</span>'
 for(let id of [...uploads,...Array.from({length:15},(_,i)=>i)]){if(!media[id])continue;let b=document.createElement('button');b.className='card mini';b.dataset.act='place:'+id;b.title='Use photo';let im=new Image();im.src=thumb(id);b.append(im);$(typeof id=='number'?'#samples':'#mine').append(b)}
 }else if(tab=='Text'){
 panel.innerHTML=btn('newText:0','Add text','plus','primary wide')+'<h3>Text styles</h3><div class="stack">'+['Your headline','New Chapter','Dear diary','In the moment','WEEKEND','Classic Serif','A POSTCARD','Simplicity'].map((s,i)=>'<button class="wide soft" style="font: 26px '+fonts[i]+';padding:16px 0" data-act="newText:'+i+'">'+s+'</button>').join('')+'</div>'
 }else if(tab=='Elements'){
-panel.innerHTML='<h3>Stickers & shapes</h3><div class="stickers">'+['Heart','Star','Stamp','Sun','Arrow','Tape','Wave','Circle','Ring','Frame','Square','Film'].map((a,i)=>btn('shape:'+a,['♡','★','✉','☼','⤵','▰','≋','●','○','□','■','▥'][i],'','',a)).join('')+'</div>'+stickerSection()
+panel.innerHTML='<h3>Stickers & shapes</h3><div class="stickers">'+['Heart','Star','Stamp','Sun','Arrow','Tape','Wave','Circle','Ring','Frame','Square','Film'].map((a,i)=>btn('shape:'+a,['♡','★','✉','☼','⤵','▰','≋','●','○','□','■','▥'][i],'','',a)).join('')+'</div>'+overlayPanel()+stickerSection()
 }else if(tab=='Background'){
-panel.innerHTML='<p>Canvas color shows through gaps between layers.</p>'+colorUI(P.bg,'bg')+'<h3>Photo layouts</h3>'+btn('customGrid','Custom grid','templates','soft wide gridButton')+btn('blank','Start blank','plus','outline wide')+'<div class="stack" style="margin-top:10px">'+[10,11,15,9,17].map(i=>btn('template:'+i,covers[i][0],'templates','wide soft')).join('')+'</div>'
+panel.innerHTML='<p>Canvas color shows through gaps between layers.</p>'+btn('brandKit','Brand kit','edit','wide soft')+gradientPanel()+colorUI(P.bg,'bg')+'<h3>Photo layouts</h3>'+btn('customGrid','Custom grid','templates','soft wide gridButton')+btn('blank','Start blank','plus','outline wide')+'<div class="stack" style="margin-top:10px">'+[10,11,15,9,17].map(i=>btn('template:'+i,covers[i][0],'templates','wide soft')).join('')+'</div>'
 }else if(tab=='Layers'){
-panel.innerHTML='<p>Choose a layer to edit it. The front layer is first.</p>'+[...P.layers].reverse().map((a,i)=>'<div class="item '+(sel===a.id?'active':'')+'"><button data-act="layer:'+a.id+'">'+(a.kind=='photo'?'<img alt="" src="'+thumb(a.src)+'">':icon(a.kind=='text'?'text':'elements'))+'<span>'+esc(a.text||a.shape||'Photo '+(P.layers.length-i))+'</span></button>'+btn('visibility:'+a.id,'',a.hidden?'plus':'eye','',a.hidden?'Show':'Hide')+btn('lock:'+a.id,'',a.locked?'lock':'unlock','',a.locked?'Unlock':'Lock')+'</div>').join('')
+panel.innerHTML='<p>Choose a layer to edit it. The front layer is first.</p>'+[...P.layers].reverse().map((a,i)=>'<div class="item '+(sel===a.id?'active':'')+'"><button data-act="layer:'+a.id+'">'+(a.kind=='photo'?'<img alt="" src="'+thumb(a.src)+'">':icon(a.kind=='text'?'text':'elements'))+'<span>'+esc(a.text||a.role||a.shape||'Photo '+(P.layers.length-i))+'</span></button>'+btn('visibility:'+a.id,'',a.hidden?'plus':'eye','',a.hidden?'Show':'Hide')+btn('lock:'+a.id,'',a.locked?'lock':'unlock','',a.locked?'Unlock':'Lock')+'</div>').join('')
 if(!P.layers.length)panel.innerHTML='<p>Add a photo or text to create a layer.</p>'
 }else editPanel(o)
 }
@@ -87,11 +87,11 @@ function editPanel(o){
 if(o.locked){panel.innerHTML=btn('lock','Unlock layer','unlock','wide soft');return}
 let s=''
 if(o.kind=='photo'){
-s=(isClip(o.src)?clipTools(o):btn('effects','Effects studio','adjust','primary wide')+btn('smartCrop','AI · Center person','photos','wide soft')+btn('replace','Replace photo','photos','wide'))+'<h3>Crop</h3>'+range(o,'zoom','Zoom',100,500)+range(o,'px','Left / right',-100,100)+range(o,'py','Up / down',-100,100)+'<div class="row fill">'+btn('flip','Mirror','','soft')+btn('pano','Panorama','','soft')+'</div><h3>Filters</h3><div class="grid" style="grid-template-columns:repeat(3,1fr)">'+Object.keys(looks).map(k=>'<button class="card '+(k==o.look?'active':'')+'" data-act="look:'+k+'"><img style="aspect-ratio:1;filter:'+looks[k]+'" src="'+thumb(o.src)+'">'+k+'</button>').join('')+'</div><h3>Light & color</h3>'+range(o,'light','Brightness',20,180)+range(o,'sat','Saturation',0,200)+range(o,'contrast','Contrast',20,180)+btn('resetPhoto','Reset edits','','wide soft')+'<h3>Frame</h3><select data-prop="mask" aria-label="Frame shape">'+options(['Rectangle','Oval','Arch','Heart','Diamond'],o.mask||0)+'</select><div class="row fill">'+btn('polaroid',o.polaroid?'Remove print':'Instant print','','soft')+btn('torn',o.torn?'Clean edge':'Tear edges','','soft')+'</div>'+range(o,'radius','Corners',0,500)+range(o,'border','Border',0,100)
+s=(isClip(o.src)?clipTools(o):btn('effects','Effects studio','adjust','primary wide')+'<div class="row fill proRow">'+btn('sepAI','AI split','','soft')+btn('typeAI','Text behind','','soft')+'</div>'+btn('smartCrop','AI · Center person','photos','wide soft')+btn('replace','Replace photo','photos','wide'))+'<h3>Crop</h3>'+range(o,'zoom','Zoom',100,500)+range(o,'px','Left / right',-100,100)+range(o,'py','Up / down',-100,100)+'<div class="row fill">'+btn('flip','Mirror','','soft')+btn('pano','Panorama','','soft')+'</div><h3>Filters</h3><div class="grid" style="grid-template-columns:repeat(3,1fr)">'+Object.keys(looks).map(k=>'<button class="card '+(k==o.look?'active':'')+'" data-act="look:'+k+'"><img style="aspect-ratio:1;filter:'+looks[k]+'" src="'+thumb(o.src)+'">'+k+'</button>').join('')+'</div><h3>Light & color</h3>'+range(o,'light','Brightness',20,180)+range(o,'sat','Saturation',0,200)+range(o,'contrast','Contrast',20,180)+btn('resetPhoto','Reset edits','','wide soft')+'<h3>Frame</h3><select data-prop="mask" aria-label="Frame shape">'+options(['Rectangle','Oval','Arch','Heart','Diamond'],o.mask||0)+'</select><div class="row fill">'+btn('polaroid',o.polaroid?'Remove print':'Instant print','','soft')+btn('torn',o.torn?'Clean edge':'Tear edges','','soft')+'</div>'+range(o,'radius','Corners',0,500)+range(o,'border','Border',0,100)
 }else if(o.kind=='text'){
 s='<div class="stack"><textarea data-prop="text" maxlength="500" placeholder="Type a caption">'+esc(o.text)+'</textarea><select data-prop="font">'+options(fontNames,o.font)+'</select><div class="row fill">'+btn('bold',o.bold?'Regular':'Bold','','soft')+btn('shadow',o.shadow?'No shadow':'Shadow','','soft')+'</div></div>'+'<div class="row fill">'+btn('textOutline','Outline','','soft')+btn('label','Highlight','','soft')+'</div>'+range(o,'h','Text size',18,1100)+colorUI(o.color)
-}else s=colorUI(o.color)
-s+='<h3>Transform</h3>'+range(o,'angle','Rotation',-180,180)+range(o,'alpha','Opacity')+range(o,'w','Width',35,Math.max(1500,o.w,P.n*1000))+(o.kind=='text'?'':range(o,'h','Height',35,1900))+'<div class="row fill">'+btn('back','Backward','','soft')+btn('front','Forward','','soft')+'</div><div class="row fill">'+btn('lock','','lock','soft')+btn('copy','','copy','soft')+btn('delete','','trash','soft')+'</div>'
+}else s=o.shape==='Overlay'?'<h3>'+esc(o.role||'Overlay')+'</h3>':colorUI(o.color)
+s+='<label>Blend mode<select data-prop="blend">'+options(['Normal','Multiply','Screen','Overlay','Soft light','Lighten','Darken','Difference'],o.blend||0)+'</select></label><h3>Transform</h3>'+range(o,'angle','Rotation',-180,180)+range(o,'alpha','Opacity')+range(o,'w','Width',35,Math.max(1500,o.w,P.n*1000))+(o.kind=='text'?'':range(o,'h','Height',35,1900))+'<div class="row fill">'+btn('back','Backward','','soft')+btn('front','Forward','','soft')+'</div><div class="row fill">'+btn('lock','','lock','soft')+btn('copy','','copy','soft')+btn('delete','','trash','soft')+'</div>'
 panel.innerHTML=s
 }
 function openTab(t){tab=t;document.body.classList.remove('closed');sidePanel();layout(true)}
@@ -99,8 +99,8 @@ function collapse(){document.body.classList.add('closed');$$('nav button').forEa
 function clear(){stopMotion();sel=null;if(tab=='Edit'){tab='Templates';if(mobile())collapse();sidePanel()}if(tab=='Layers')sidePanel();quick();selection()}
 panel.oninput=e=>{
 let k=e.target.dataset.prop;if(!k)return
-let v=['color','text','bg'].includes(k)?e.target.value:Number(e.target.value),o=k=='bg'?P:get();if(!o)return
-o[k]=v;if(e.target.type=='range')e.target.previousElementSibling.textContent=v
+let v=['color','text','bg','tone'].includes(k)?e.target.value:Number(e.target.value),o=['bg','tone','direction'].includes(k)?P:get();if(!o)return
+o[k]=v;if(k==='bg')delete P.tone;if(e.target.type=='range')e.target.previousElementSibling.textContent=v
 paint()
 }
 panel.onchange=e=>{
@@ -124,6 +124,11 @@ function pos(e){let r=board.getBoundingClientRect();return [(e.clientX-r.left)*1
 function focusPage(j){page=clamp(j,0,P.n-1);scrollBox.scrollTo({left:board.offsetLeft+(page+.5)*sw-stage.clientWidth/2,behavior:'smooth'})}
 let lastTap=0,lastSel
 stage.onpointerdown=e=>{
+if(e.pointerType==='touch'&&drag?.o?.kind==='photo'&&!drag.o.locked&&!drag.pinch&&!pan&&drag.pointer!==e.pointerId){
+ const a=drag.last||[drag.startX,drag.startY],b=[e.clientX,e.clientY]
+ drag.pinch={id:e.pointerId,a,b,dist:Math.max(8,Math.hypot(a[0]-b[0],a[1]-b[1])),zoom:drag.o.zoom}
+ drag.pan=false;drag.moved=true;sel=drag.o.id;quick();selection();stage.setPointerCapture(e.pointerId);return
+}
 if(e.target.closest('.page')||!ready||drag||e.button>1)return
 let [x,y]=pos(e),handle=e.target.closest('.handle'),o=handle?get():hit(x,y)
 if(x>=0&&x<1000*P.n)page=Math.floor(x/1000)
@@ -136,7 +141,16 @@ stage.setPointerCapture(e.pointerId)
 }
 stage.onpointermove=e=>{
 if(!drag){if(!pan&&e.target.tagName=='CANVAS'){let a=hit(...pos(e));e.target.style.cursor=a?(a.id==sel?'move':'pointer'):'default'}return}
+if(drag.pinch){
+ const t=drag.pinch
+ if(e.pointerId===t.id)t.b=[e.clientX,e.clientY]
+ else if(e.pointerId===drag.pointer)t.a=[e.clientX,e.clientY]
+ else return
+ drag.o.zoom=clamp(Math.round(t.zoom*Math.hypot(t.a[0]-t.b[0],t.a[1]-t.b[1])/t.dist),100,500)
+ paint();return
+}
 if(e.pointerId!==drag.pointer)return
+drag.last=[e.clientX,e.clientY]
 let d=drag,dx=e.clientX-d.startX,dy=e.clientY-d.startY
 if(!d.moved&&Math.hypot(dx,dy)<4)return
 d.moved=true
@@ -156,7 +170,7 @@ o.x=clamp(x,0,P.n*1000)-tx;o.y=clamp(y,0,1250)-ty
 paint()
 }
 function endDrag(e){
-if(!drag||drag.pointer!=e.pointerId)return
+if(!drag||drag.pointer!=e.pointerId&&drag.pinch?.id!=e.pointerId)return
 let d=drag;drag=null
 if(d.moved){if(!d.pan)commit(false,tab=='Edit');return}
 if(!d.o||pan){if(!pan)clear();return}
@@ -174,51 +188,15 @@ function photos(){return P.layers.filter(a=>a.kind=='photo'&&!a.locked&&!a.hidde
 function replace(o,src){delete o.trim;delete o.end;delete o.speed;o.src=src;o.px=o.py=0;o.zoom=100}
 function applyTemplate(i){
 let a=photos().map(o=>o.src).filter(id=>String(id).startsWith('u'))
-let old=P;P=design(i,old.ratio);if(i==-1)a=[];if(a.length){P.name=old.name;photos().forEach((o,j)=>replace(o,a[j%a.length]))}
+let old=P;P=design(i,old.ratio);if(i==-1)a=[];
+ if(a.length>photos().length&&a.length<=50){
+ const extended=extendDesign(P,a,old.ratio,16,P.bg);
+ if(extended)P=extended;
+ }else if(a.length){P.name=old.name;photos().forEach((o,j)=>replace(o,a[j%a.length]))}
 sel=null;page=0;zoom=0;pan=false;tab='Templates';if(mobile())collapse();commit(true,true)
 }
-function pick(m){mode=m;let u=$('#upload');u.multiple=['fill','add','new','auto'].includes(m);u.value='';u.click()}
+function pick(m){mode=m;let u=$('#upload');u.multiple=['fill','add','new','auto','concept','extend'].includes(m);u.value='';u.click()}
 function imageBlob(c,mime='image/jpeg',quality=.96){return new Promise((yes,no)=>c.toBlob(b=>b?yes(b):no(new Error('Image could not be encoded')),mime,quality))}
-async function importPhotos(files,how){
-if(busy)return
-busy=true;let ids=[],target=get(),fails=0
-try{
-let list=Array.from(files).slice(0,40)
-for(let [j,f] of list.entries()){
-let src=URL.createObjectURL(f)
-try{
-toast('Opening photo '+(j+1)+' of '+list.length)
-let im=await loadImage(src),max=list.length>15?1800:3000,r=Math.min(1,max/Math.max(im.width,im.height)),c=can()
-c.width=Math.max(1,Math.round(im.width*r));c.height=Math.max(1,Math.round(im.height*r));c.getContext('2d').drawImage(im,0,0,c.width,c.height)
-let id='u'+crypto.randomUUID(),blob=await imageBlob(c,f.type=='image/png'||f.type=='image/webp'?'image/png':'image/jpeg')
-media[id]=c;uploads.unshift(id);ids.push(id)
-try{await data('put',id,blob)}catch{status(false)}
-}catch{fails++}finally{URL.revokeObjectURL(src)}
-}
-if(!ids.length){toast('Could not open the photos. Try JPG, PNG or WebP.');return}
-if(how==='auto'){await save();$('#toast').hidden=true;arrangeDialog(ids);return}
-if(how==='new'){openNew('New design');target=null;how='fill'}
-if(['wide','feed','portrait'].includes(how)){newSingle(ids[0],how);return}
-let slots=photos()
-if(how=='replace'&&target?.kind=='photo'&&!target.locked){replace(target,ids.shift());sel=target.id}
-if(how=='fill'&&slots.length){
-if(ids.length===1&&target?.kind=='photo'&&!target.locked)replace(target,ids.shift())
-else for(let o of slots){if(!ids.length)break;replace(o,ids.shift())}
-}
-let over=0
-for(let id of ids){
-let empty=P.layers.length===0||!P.layers.some(o=>Math.floor(geom(o,P).x/1000)==page&&o.kind=='photo')
-let o
-if(how=='add'){o=photo(id,page*1000+130+over*24,212+over*22,720,820);over=(over+1)%5}
-else if(empty)o=photo(id,page*1000,0,1000,1250)
-else if(P.n<20){page=P.n++;o=photo(id,page*1000,0,1000,1250)}
-else continue
-P.layers.push(o);sel=o.id
-}
-pan=false;commit(true,true);await save();if(mobile())collapse()
-toast(fails?fails+' file(s) could not be opened':list.length+' photo'+(list.length==1?'':'s')+' added to Photos')
-}finally{busy=false}
-}
 $('#upload').onchange=e=>importPhotos(e.target.files,mode)
 document.addEventListener('paste',e=>{if(!dialog.open&&e.clipboardData.files.length)importPhotos(e.clipboardData.files,get()?.kind=='photo'?'replace':'add')})
 document.ondragover=e=>e.preventDefault()
@@ -226,7 +204,7 @@ document.ondrop=e=>{e.preventDefault();if(!dialog.open&&e.dataTransfer.files.len
 function slideEdit(cmd,j){
 if(cmd=='removePage'&&P.n==1)return toast('Keep at least one slide')
 if(cmd!='removePage'&&P.n>=20)return toast('Maximum of 20 slides')
-let center=o=>Math.floor(geom(o,P).x/1000)
+shiftNotes(cmd,j);let center=o=>Math.floor(geom(o,P).x/1000)
 if(cmd=='removePage'){
 P.layers=P.layers.filter(o=>center(o)!=j);for(let o of P.layers)if(center(o)>j)o.x-=1000;P.n--;page=Math.min(j,P.n-1)
 }else{
@@ -270,7 +248,7 @@ try{
 let indexes=extent=='all'?Array.from({length:P.n},(_,j)=>j):[Number(extent)||0]
 for(let i of indexes){
 msg.textContent='Rendering slide '+(i+1)+'…'
-let canvas=render(can(),P,i,1080,extent=='strip'?P.n:1),blob=await imageBlob(canvas,mime,.97)
+let canvas=await renderPhotoExport(i,extent=='strip'?P.n:1),blob=await imageBlob(canvas,mime,.97)
 files.push(new File([blob],base+'-'+(extent=='strip'?'panorama':num(i))+'.'+ext,{type:mime}));canvas.width=1
 }
 if(share){if(!navigator.canShare({files}))throw Error('Share unavailable. Download the images instead.');await navigator.share({files})}
@@ -296,7 +274,7 @@ $('#loadfile').onchange=async e=>{
 try{
 let raw=JSON.parse(await e.target.files[0].text()),p=raw.project
 if(typeof p.name!=='string'||p.name.length>255||typeof p.bg!=='string'||raw.fliq!==1||!Array.isArray(p.layers)||p.layers.length>600||!Number.isInteger(p.n)||p.n<1||p.n>20||!Number.isInteger(p.ratio)||!ratios[p.ratio]||!/^#[\da-f]{6}$/i.test(p.bg)||typeof p.name!='string')throw Error()
-p={name:p.name,layers:p.layers,n:p.n,ratio:p.ratio,bg:p.bg,template:Number.isInteger(p.template)?p.template:-1}
+p={...cleanExtras(p),name:p.name,layers:p.layers,n:p.n,ratio:p.ratio,bg:p.bg,template:Number.isInteger(p.template)?p.template:-1}
 let map=Object.create(null)
 for(let o of p.layers){
 if(!['text','element','photo'].includes(o.kind)||!['x','y','w','h','angle','alpha'].every(k=>Number.isFinite(o[k])&&Math.abs(o[k])<100000)||o.w<=0||o.h<=0)throw Error()
@@ -319,7 +297,7 @@ if(/^data:video\/(mp4|webm|quicktime|3gpp|x-m4v);base64,/.test(src)){
 }
 if(!/^data:image\/(png|jpeg|webp);base64,/.test(src))throw Error()
 if(!map[o.src]){
-let im=await loadImage(src),c=can();c.width=im.width;c.height=im.height;c.getContext('2d').drawImage(im,0,0);let id='u'+crypto.randomUUID();map[o.src]=id;media[id]=c;uploads.push(id);try{await data('put',id,await imageBlob(c,'image/png'))}catch{}
+let im=await loadImage(src),c=can();c.width=im.width;c.height=im.height;c.getContext('2d').drawImage(im,0,0);let id='u'+crypto.randomUUID();map[o.src]=id;await data('put',id,await imageBlob(c,src.startsWith('data:image/jpeg')?'image/jpeg':'image/png'));uploads.push(id);if(p.layers.length>10&&Math.max(c.width,c.height)>640){media[id]=scaledImage(c,640);previews.add(id);c.width=1}else media[id]=c
 }o.src=map[o.src]
 }}
 P=p;page=0;zoom=0;sel=null;commit(true,true);toast('Project opened')
@@ -329,18 +307,19 @@ function act(action,el){
 let [a,b]=action.split(':'),i=Number(b),o=get()
 menu.hidden=true
 if(animating&&a!=='playClip')stopMotion()
+if(liveAction(a)||extraAction(a,b,i,o))return
 if(studioAction(a,b,i,o,el))return
 if(tabs.includes(a)){if(tab==a&&panelOpen())collapse();else openTab(a);return}
 switch(a){
 case 'textOutline':o.outline=!o.outline;commit();break
 case 'label':o.label=o.label?'':'#23232a';commit();break
-case 'file':popup(el,btn('shuffle','Shuffle photos','shuffle')+btn('studio','Studio home','templates')+btn('projects','My projects','layers')+btn('rename','Rename','edit')+btn('blank','New blank project','plus')+btn('saveProject','Download project','download')+btn('openProject','Open project','upload')+btn('help','How to use FLIQ','help'));break
+case 'file':popup(el,btn('shuffle','Shuffle photos','shuffle')+btn('studio','Studio home','templates')+btn('projects','My projects','layers')+btn('review','Project review','upload')+btn('rename','Rename','edit')+btn('blank','New blank project','plus')+btn('saveProject','Download project','download')+btn('openProject','Open project','upload')+btn('help','How to use FLIQ','help'));break
 case 'saveProject':saveProject();break
 case 'openProject':$('#loadfile').value='';$('#loadfile').click();break
 case 'rename':modal('Rename project','<input id="newName" maxlength="65" value="'+esc(P.name)+'"><div class="row">'+btn('dismiss','Cancel')+btn('saveName','Save','','primary')+'</div>');$('#newName').select();break
 case 'saveName':P.name=$('#newName').value.trim()||P.name;dialog.close();commit();break
 case 'blank':applyTemplate(-1);openTab('Photos');break
-case 'help':modal('Using FLIQ','<p><b>Start with a template</b> or create a blank project from the project menu. Use Add photos to fill frames from left to right. Extra pictures go on new slides, up to 20.</p><p><b>Tap a photo</b> to select it, then Adjust to crop and filter. Double-tap to replace it. Drag a corner to resize, or drag the photo across a slide boundary.</p><p><b>On a phone</b>, swipe on an unselected photo to scroll, or switch to the hand tool. The slide menu lets you jump to any slide.</p><p><b>Preview</b> your swipe, then export numbered images. Unzip them and select in order on Instagram.</p><p>Auto-save keeps one project in this browser. Download a project file before clearing browser storage or switching devices.</p>'+btn('diagnostics','Check this device','adjust','wide outline')+btn('dismiss','Got it','','primary wide'));break
+case 'help':modal('Using FLIQ','<p><b>Start with a template</b> or create a blank project from the project menu. Pick up to 50 photos. Use Auto layout to adjust the order, spacing and style across up to 20 slides.</p><p><b>Tap a photo</b> to select it. Pinch to zoom inside the frame, or use Adjust to crop and filter. Double-tap to replace it. Drag a corner to resize, or drag the photo across a slide boundary.</p><p><b>On a phone</b>, swipe on an unselected photo to scroll, or switch to the hand tool. The slide menu lets you jump to any slide.</p><p><b>Preview</b> your swipe, then export numbered images. Unzip them and select in order on Instagram.</p><p>Auto-save keeps one project in this browser. Download a project file before clearing browser storage or switching devices.</p>'+btn('diagnostics','Check this device','adjust','wide outline')+btn('dismiss','Got it','','primary wide'));break
 case 'undo':case 'redo':undo(a=='redo');break
 case 'dismiss':dialog.close();break
 case 'preview':preview();break
@@ -361,7 +340,7 @@ P.layers=[];P.template=-1
 for(let j=0;j<P.n;j++)for(let y=0;y<r;y++)for(let x=0;x<c;x++)P.layers.push(photo(ids[P.layers.length%ids.length],j*1000+g+x*(w+g),g+y*(h+g),w,h))
 sel=null;dialog.close();if(mobile())collapse();commit(true,true);break}
 case 'go':if(P.n*sw<=stage.clientWidth)setZoom(Math.min((stage.clientWidth-54)/10.8,(stage.clientHeight-60)/heights[P.ratio]*100));focusPage(i);break
-case 'page':popup(el,btn('view:'+i,'Preview slide','eye')+btn('insert:'+i,'Insert after','plus')+btn('dupePage:'+i,'Duplicate slide','copy')+btn('removePage:'+i,'Delete slide','trash'));break
+case 'page':popup(el,btn('view:'+i,'Preview slide','eye')+(i>0?btn('slideLeft:'+i,'Move left','left'):'')+(i<P.n-1?btn('slideRight:'+i,'Move right','right'):'')+btn('insert:'+i,'Insert after','plus')+btn('dupePage:'+i,'Duplicate slide','copy')+btn('removePage:'+i,'Delete slide','trash'));break
 case 'addPage':case 'insert':case 'dupePage':case 'removePage':slideEdit(a,i);break
 case 'view':preview(i);break
 case 'fit':setZoom(0);break
@@ -388,7 +367,7 @@ case 'emoji':add(words(b,page*1000+500,625,290,225));break
 case 'layer':sel=i;pan=false;page=clamp(Math.floor(geom(get(),P).x/1000),0,P.n-1);focusPage(page);quick();selection();openTab('Edit');break
 case 'visibility':{let v=P.layers.find(x=>x.id==i);v.hidden=!v.hidden;if(v.hidden&&sel==v.id)sel=null;commit(false,true);break}
 case 'lock':{let v=b?P.layers.find(x=>x.id==i):o;v.locked=!v.locked;commit(false,true);break}
-case 'color':if(tab=='Background')P.bg=b;else if(o)o.color=b;panel.querySelector('input[type=color]').value=b;commit();break
+case 'color':if(tab=='Background'){P.bg=b;delete P.tone}else if(o)o.color=b;panel.querySelector(tab==='Background'?'[data-prop=bg]':'input[type=color]').value=b;commit();break
 case 'look':o.look=b;$$('[data-act^="look:"]').forEach(el=>el.classList.toggle('active',el.dataset.act=='look:'+b));commit();break
 case 'resetPhoto':Object.assign(o,{zoom:100,px:0,py:0,light:100,sat:100,contrast:100,flip:false,look:'Original'});commit(false,true);break
 case 'pano':Object.assign(o,{x:0,y:0,w:P.n*1000,h:1250,angle:0,zoom:100,px:0,py:0,torn:false,polaroid:false,radius:0,border:0});P.layers=[...P.layers.filter(x=>x!=o),o];commit(false,true);break
@@ -418,7 +397,7 @@ try{
 db=await openDB();let item=await data('get','current')
 if(item){
 P=item.P;uploads=item.uploads;nextId=Math.max(1,...P.layers.map(x=>x.id))+1
-for(let id of uploads){try{let blob=await data('get',id);if(blob)await loadAsset(id,blob)}catch{toast('A saved file could not be loaded.')}}
+for(let id of uploads){try{let blob=await data('get',id);if(blob){await loadAsset(id,blob);if(uploads.length>10&&!isClip(id)&&Math.max(media[id].width,media[id].height)>640){media[id]=scaledImage(media[id],640);previews.add(id)}}}catch{toast('A saved file could not be loaded.')}}
 }
 }catch{status(false)}
 if(!P)P=design(0)

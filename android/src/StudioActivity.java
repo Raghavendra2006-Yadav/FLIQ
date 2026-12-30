@@ -64,10 +64,11 @@ public final class StudioActivity extends Activity {
                 String path = url.getPath();
                 if ("https".equals(url.getScheme()) && HOST.equals(url.getAuthority())
                         && "GET".equals(r.getMethod()) && path != null
-                        && path.matches("/(index[.]html|[a-z]+[.]js|style[.]css|fonts/[A-Za-z0-9_]+[.]ttf|img/[a-z]+[.]png|vendor/(vision_bundle[.]mjs|mux[.]js|portrait[.]tflite|wasm/vision_wasm_(nosimd_)?internal[.](js|wasm)))")) {
+                        && path.matches("/(index[.]html|[a-z]+[.]js|style[.]css|fonts/[A-Za-z0-9_]+[.]ttf|img/[a-z]+[.]png|vendor/(vision_bundle[.]mjs|mux[.]js|[a-z-]+[.]woff2|face[.]task|lite[.]tflite|portrait[.]tflite|wasm/vision_wasm_(nosimd_)?internal[.](js|wasm)))")) {
                     String mime = (path.endsWith(".js") || path.endsWith(".mjs")) ? "application/javascript" :
                             path.endsWith(".wasm") ? "application/wasm" :
-                            path.endsWith(".tflite") ? "application/octet-stream" :
+                            path.endsWith(".woff2") ? "font/woff2" :
+                            (path.endsWith(".task") || path.endsWith(".tflite")) ? "application/octet-stream" :
                             path.endsWith(".css") ? "text/css" :
                             path.endsWith(".ttf") ? "font/ttf" :
                             path.endsWith(".png") ? "image/png" : "text/html";
@@ -91,15 +92,18 @@ public final class StudioActivity extends Activity {
                 if (selection != null) selection.onReceiveValue(null);
                 selection = callback;
                 multiple = params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE;
-                boolean image = false, video = false;
+                boolean image = false, video = false, audio = false;
                 for (String type : params.getAcceptTypes()) {
+                    if (type != null && type.startsWith("audio/")) audio = true;
                     if (type != null && type.startsWith("image/")) image = true;
                     if (type != null && type.startsWith("video/")) video = true;
                 }
                 if ((image || video) && Build.VERSION.SDK_INT >= 33) {
                     Intent picker = new Intent(MediaStore.ACTION_PICK_IMAGES).setType(video ? "video/*" : "image/*");
                     if (multiple) picker.putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX,
-                            Math.min(40, MediaStore.getPickImagesMaxLimit()));
+                            Math.min(50, MediaStore.getPickImagesMaxLimit()));
+                    if (multiple && Build.VERSION.SDK_INT >= 35)
+                        picker.putExtra(MediaStore.EXTRA_PICK_IMAGES_IN_ORDER, true);
                     try {
                         startActivityForResult(picker, PICK);
                         return true;
@@ -107,7 +111,7 @@ public final class StudioActivity extends Activity {
                 }
                 Intent open = new Intent(Intent.ACTION_OPEN_DOCUMENT)
                         .addCategory(Intent.CATEGORY_OPENABLE)
-                        .setType(video ? "video/*" : image ? "image/*" : "*/*")
+                        .setType(video ? "video/*" : image ? "image/*" : audio ? "audio/*" : "*/*")
                         .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, multiple)
                         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                 try {
@@ -127,7 +131,7 @@ public final class StudioActivity extends Activity {
 
     private void accept(ArrayList<Uri> files, Uri uri) {
         if (uri != null && "content".equals(uri.getScheme()) && !files.contains(uri)
-                && files.size() < (multiple ? 40 : 1)) files.add(uri);
+                && files.size() < (multiple ? 50 : 1)) files.add(uri);
     }
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
