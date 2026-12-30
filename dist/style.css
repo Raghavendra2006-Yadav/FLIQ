@@ -115,3 +115,65 @@ body:not(.closed) #stage{inset:0}body:not(.closed) main :is(#top,#quick,footer){
 .gridButton{grid-column:1/-1;margin-bottom:9px}
 @media(max-width:380px){#quick{padding:4px;gap:1px}#quick button{gap:5px;padding:8px 6px;font-size:.76rem}#quick svg{width:17px}#quick .sep{margin:0 2px}nav button{font-size:.61rem}#file{padding:6px}#top button{font-size:.76rem}}
 @media(max-width:340px){#quick button:last-child svg{display:none}#quick button:has(svg):last-child{min-width:23px}#quick button:last-child:has(svg:only-child) svg{display:block}#top{padding:0 2px}#title{max-width:23vw}}
+
+/* Studio, portrait lab and export tools */
+#brand { cursor:pointer }
+#brand:focus-visible { outline:2px solid var(--hot) }
+#tplList .choice {position:relative; min-width:0}
+#tplList .choice .card {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:3px}
+.choice .pin {position:absolute;z-index:2;left:9px;top:9px;width:30px;height:30px;background:#171719ad;border-radius:50%;color:white;font-size:1.27rem;padding:0}
+.chip{flex-shrink:0}
+dialog{overscroll-behavior:contain}
+dialog .hint{margin:3px 0}
+dialog .heroArt{display:flex;justify-content:center;background:#19191c;border-radius:12px;overflow:hidden}
+.heroArt canvas{display:block;width:100%;max-height:27dvh;object-fit:contain}
+#heroName{margin:14px 0 20px}
+#heroName>div{min-width:0}
+#heroName strong{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.tooltiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tooltiles button {padding:14px 0;background:#36363b;color:#fff;flex-direction:column;font-size:.84rem;gap:9px}
+.tooltiles svg{color:#ff936c;width:24px;height:24px}
+.sectionbar{margin:18px 0 9px}
+.sectionbar h3{margin:0}
+.sectionbar button{color:#ff946c;font-size:.85rem}
+#explore,.fxList{display:flex;gap:12px;overflow-x:auto;padding:2px 1px 8px;scrollbar-width:thin}
+#explore button{width:105px;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#fxImage{height:min(36dvh,345px);border-radius:12px;display:grid;place-items:center;overflow:hidden;background:repeating-conic-gradient(#29292c 0 25%,#37373a 0 50%) 0/20px 20px}
+#fxImage canvas{width:100%;height:min(36dvh,345px);object-fit:contain}
+.fxTitle{margin:9px 0}
+.fxTitle button{touch-action:none}
+.fxList{gap:7px;scroll-snap-type:x proximity}
+.fxList button{flex:none;width:86px;position:relative;background:#38383d;padding:4px 4px 7px;font-size:.77rem;flex-direction:column;gap:5px;scroll-snap-align:start}
+.fxList canvas{display:block;border-radius:6px;width:78px;height:60px;object-fit:cover;background:#202023}
+.fxList button.active{background:#432d27}
+.fxList .aiFx:before{position:absolute;left:6px;top:6px;background:#171518e6;border-radius:4px;padding:2px 4px;content:"AI";color:#ff936c;font-weight:bold;font-size:.69rem}
+.fxList .active,.aiButton{color:#ff946b;box-shadow:inset 0 0 0 1px var(--hot)}
+#fxMessage{min-height:2.6em;margin:8px 0}
+#fxAdjust{display:flex;gap:15px}
+#fxTone input{display:block}
+#fxPower{flex:1}
+#feedTiles{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;margin:16px auto 6px}
+#feedTiles div{position:relative}
+#feedTiles div:after{content:attr(data-order);position:absolute;top:4px;left:4px;padding:3px 6px;background:#000a;color:white;border-radius:5px;font-size:.78rem}
+#feedTiles canvas{width:100%;display:block}
+#feedY{margin-bottom:21px}
+[hidden]{display:none!important}
+@media(max-width:520px){
+dialog{padding:16px}
+#quick:has(.aiButton){gap:1px}
+#quick:has(.aiButton) button{padding:8px 6px;font-size:.78rem;gap:5px}
+#quick:has(.aiButton) button:nth-child(1) svg,#quick:has(.aiButton) .sep{display:none}
+input[type=range]{margin:16px 0}
+}
+@media(max-width:350px){.tooltiles button{font-size:.73rem}dialog{padding:13px}}
+
+
+#fxAdjust{align-items:center}
+#fxMessage{font-size:.83rem}
+#fxMessage+.row button{padding:11px 4px;gap:4px;font-size:.83rem}
+@media(max-height:760px){#fxImage,#fxImage canvas{height:26dvh}.fxList canvas{height:48px}}
+@media(max-height:640px){#fxImage,#fxImage canvas{height:22dvh}}
+
+.autoHome{margin-top:9px;color:#ffab88}
+#autoPreview{display:flex;gap:4px;overflow-x:auto;scroll-snap-type:x proximity;margin-bottom:12px}
+#autoPreview canvas{max-width:88%;height:min(28dvh,230px);object-fit:contain;flex:none;scroll-snap-align:start}

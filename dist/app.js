@@ -49,19 +49,10 @@ Object.assign(el.style,{left:(g.x-g.w/2)*s+'px',top:(g.y-g.h/2)*s+'px',width:g.w
 }
 function quick(){
 let o=get()
-$('#quick').innerHTML=o?(o.locked?btn('lock','Unlock','unlock'):((o.kind=='photo'?btn('replace','Replace','photos')+sep:'')+btn('Edit',o.kind=='photo'?'Adjust':'Edit',o.kind=='photo'?'adjust':'edit')+sep+btn('copy','','copy','','Duplicate')+btn('delete','','trash','','Delete')))+btn('clear','','close','','Deselect'):btn('fill','Add photos','photos')+sep+btn('shuffle','Shuffle','shuffle')+sep+btn('addPage','Add slide','plus')
+$('#quick').innerHTML=o?(o.locked?btn('lock','Unlock','unlock'):((o.kind=='photo'?btn('replace','Replace','photos')+sep:'')+(o.kind==='photo'&&!isClip(o.src)?btn('effects','AI','','aiButton','Effects studio'):'')+btn('Edit',o.kind=='photo'?'Adjust':'Edit',o.kind=='photo'?'adjust':'edit')+sep+btn('copy','','copy','','Duplicate')+btn('delete','','trash','','Delete')))+btn('clear','','close','','Deselect'):btn('fill','Add photos','photos')+sep+btn('addClip','Video','video')+sep+btn('addPage','Add slide','plus')
 $$('.toolgroup button').forEach((b,j)=>b.classList.toggle('active',!!j==pan));stage.classList.toggle('panning',pan)
 }
-const previewCache={}
-function tplList(){
-let list=$('#tplList');list.innerHTML=category=='Grid'&&!query?btn('customGrid','Make your own grid','templates','outline gridButton'):''
-covers.forEach(([name,cat],i)=>{
-if((category!='All'&&cat!=category)||!(name+' '+cat).toLowerCase().includes(query.toLowerCase().trim()))return
-let el=document.createElement('button');el.dataset.act='template:'+i;el.className='card'+(P.template===i?' active':'')
-if(!previewCache[i]){let tmp=design(i);previewCache[i]=render(can(),tmp,0,300)}
-el.append(previewCache[i],name);list.append(el)})
-if(!list.children.length)list.innerHTML='<p>No matches</p>'+btn('resetSearch','Show all')
-}
+function tplList(){templateList()}
 function sidePanel(){
 if(tab=='Edit'&&!get())tab='Templates'
 let o=get(),t=tab=='Edit'?'Edit '+o.kind:tab
@@ -69,18 +60,18 @@ $$('nav button').forEach(b=>b.classList.toggle('active',panelOpen()&&b.dataset.a
 $('#panelhead').innerHTML='<span>'+esc(t)+'</span>'+btn('collapse','',mobile()?'close':'collapse','','Close panel')
 panel.scrollTop=0
 if(tab=='Templates'){
-panel.innerHTML='<div class="search">'+icon('search')+'<input type="search" placeholder="Search templates" aria-label="Search templates" value="'+esc(query)+'"></div><div class="chips">'+['All','Travel','Film','Minimal','Grid'].map(c=>btn('cat:'+c,c,'','chip'+(category==c?' active':''))).join('')+'</div><div class="grid" id="tplList"></div>'
-$('.search input').oninput=e=>{query=e.target.value;tplList()}
+panel.innerHTML='<div class="search">'+icon('search')+'<input type="search" placeholder="Search templates" aria-label="Search templates" value="'+esc(query)+'"></div><div class="chips">'+['All','Saved','Travel','Film','Minimal','Grid','Wedding','Party','Memories','Scrapbook','Food','Fashion'].map(c=>btn('cat:'+c,c,'','chip'+(category==c?' active':''))).join('')+'</div><div class="grid" id="tplList"></div>'
+$('.search input').oninput=e=>{query=e.target.value;limit=18;tplList()}
 $('.chips').onwheel=e=>{if(e.deltaY){e.preventDefault();e.currentTarget.scrollLeft+=e.deltaY}}
 $('.chip.active')?.scrollIntoView({block:'nearest',inline:'nearest'});tplList()
 }else if(tab=='Photos'){
-panel.innerHTML=btn('fill','Upload photos','upload','primary wide')+'<p>Choose several photos to fill your frames in order. Tap a photo below to '+(o?.kind=='photo'?'replace the selection.':'add a layer.')+'</p>'+btn('addPhoto','Add as new layer','plus','outline wide')+'<h3>Your photos</h3><div id="mine" class="grid"></div><h3>Sample photos</h3><div id="samples" class="grid"></div>'
+panel.innerHTML=btn('fill','Upload photos','upload','primary wide')+btn('autoNew','Auto layout','templates','soft wide')+btn('addClip','Add video layer','video','outline wide')+'<p>Choose several photos to fill your frames in order. Tap a photo below to '+(o?.kind=='photo'?'replace the selection.':'add a layer.')+'</p>'+btn('addPhoto','Add as new layer','plus','outline wide')+'<h3>Your photos</h3><div id="mine" class="grid"></div><h3>Sample photos</h3><div id="samples" class="grid"></div>'
 if(!uploads.length)$('#mine').innerHTML='<span class="hint" style="grid-column:span 2">Your photos stay in this browser.</span>'
 for(let id of [...uploads,...Array.from({length:15},(_,i)=>i)]){if(!media[id])continue;let b=document.createElement('button');b.className='card mini';b.dataset.act='place:'+id;b.title='Use photo';let im=new Image();im.src=thumb(id);b.append(im);$(typeof id=='number'?'#samples':'#mine').append(b)}
 }else if(tab=='Text'){
 panel.innerHTML=btn('newText:0','Add text','plus','primary wide')+'<h3>Text styles</h3><div class="stack">'+['Your headline','New Chapter','Dear diary','In the moment','WEEKEND','Classic Serif','A POSTCARD','Simplicity'].map((s,i)=>'<button class="wide soft" style="font: 26px '+fonts[i]+';padding:16px 0" data-act="newText:'+i+'">'+s+'</button>').join('')+'</div>'
 }else if(tab=='Elements'){
-panel.innerHTML='<h3>Stickers & shapes</h3><div class="stickers">'+['Heart','Star','Stamp','Sun','Arrow','Tape','Wave','Circle','Ring','Frame','Square','Film'].map((a,i)=>btn('shape:'+a,['♡','★','✉','☼','⤵','▰','≋','●','○','□','■','▥'][i],'','',a)).join('')+'</div><h3>Emoji</h3><div class="stickers">'+[...'🍋🌴🌊🌞🌸🌈🍓🌻🌺🍒🐚🌵🦋📷🔥🌙🌎🧡🍕🎞🪩🌷🫶🎧'].map(a=>btn('emoji:'+a,a)).join('')+'</div>'
+panel.innerHTML='<h3>Stickers & shapes</h3><div class="stickers">'+['Heart','Star','Stamp','Sun','Arrow','Tape','Wave','Circle','Ring','Frame','Square','Film'].map((a,i)=>btn('shape:'+a,['♡','★','✉','☼','⤵','▰','≋','●','○','□','■','▥'][i],'','',a)).join('')+'</div>'+stickerSection()
 }else if(tab=='Background'){
 panel.innerHTML='<p>Canvas color shows through gaps between layers.</p>'+colorUI(P.bg,'bg')+'<h3>Photo layouts</h3>'+btn('customGrid','Custom grid','templates','soft wide gridButton')+btn('blank','Start blank','plus','outline wide')+'<div class="stack" style="margin-top:10px">'+[10,11,15,9,17].map(i=>btn('template:'+i,covers[i][0],'templates','wide soft')).join('')+'</div>'
 }else if(tab=='Layers'){
@@ -96,23 +87,32 @@ function editPanel(o){
 if(o.locked){panel.innerHTML=btn('lock','Unlock layer','unlock','wide soft');return}
 let s=''
 if(o.kind=='photo'){
-s=btn('replace','Replace photo','photos','primary wide')+'<h3>Crop</h3>'+range(o,'zoom','Zoom',100,500)+range(o,'px','Left / right',-100,100)+range(o,'py','Up / down',-100,100)+'<div class="row fill">'+btn('flip','Mirror','','soft')+btn('pano','Panorama','','soft')+'</div><h3>Filters</h3><div class="grid" style="grid-template-columns:repeat(3,1fr)">'+Object.keys(looks).map(k=>'<button class="card '+(k==o.look?'active':'')+'" data-act="look:'+k+'"><img style="aspect-ratio:1;filter:'+looks[k]+'" src="'+thumb(o.src)+'">'+k+'</button>').join('')+'</div><h3>Light & color</h3>'+range(o,'light','Brightness',20,180)+range(o,'sat','Saturation',0,200)+range(o,'contrast','Contrast',20,180)+btn('resetPhoto','Reset edits','','wide soft')+'<h3>Frame</h3><div class="row fill">'+btn('polaroid',o.polaroid?'Remove print':'Instant print','','soft')+btn('torn',o.torn?'Clean edge':'Tear edges','','soft')+'</div>'+range(o,'radius','Corners',0,500)+range(o,'border','Border',0,100)
+s=(isClip(o.src)?clipTools(o):btn('effects','Effects studio','adjust','primary wide')+btn('smartCrop','AI · Center person','photos','wide soft')+btn('replace','Replace photo','photos','wide'))+'<h3>Crop</h3>'+range(o,'zoom','Zoom',100,500)+range(o,'px','Left / right',-100,100)+range(o,'py','Up / down',-100,100)+'<div class="row fill">'+btn('flip','Mirror','','soft')+btn('pano','Panorama','','soft')+'</div><h3>Filters</h3><div class="grid" style="grid-template-columns:repeat(3,1fr)">'+Object.keys(looks).map(k=>'<button class="card '+(k==o.look?'active':'')+'" data-act="look:'+k+'"><img style="aspect-ratio:1;filter:'+looks[k]+'" src="'+thumb(o.src)+'">'+k+'</button>').join('')+'</div><h3>Light & color</h3>'+range(o,'light','Brightness',20,180)+range(o,'sat','Saturation',0,200)+range(o,'contrast','Contrast',20,180)+btn('resetPhoto','Reset edits','','wide soft')+'<h3>Frame</h3><select data-prop="mask" aria-label="Frame shape">'+options(['Rectangle','Oval','Arch','Heart','Diamond'],o.mask||0)+'</select><div class="row fill">'+btn('polaroid',o.polaroid?'Remove print':'Instant print','','soft')+btn('torn',o.torn?'Clean edge':'Tear edges','','soft')+'</div>'+range(o,'radius','Corners',0,500)+range(o,'border','Border',0,100)
 }else if(o.kind=='text'){
-s='<div class="stack"><textarea data-prop="text" maxlength="500" placeholder="Type a caption">'+esc(o.text)+'</textarea><select data-prop="font">'+options(fontNames,o.font)+'</select><div class="row fill">'+btn('bold',o.bold?'Regular':'Bold','','soft')+btn('shadow',o.shadow?'No shadow':'Shadow','','soft')+'</div></div>'+range(o,'h','Text size',18,1100)+colorUI(o.color)
+s='<div class="stack"><textarea data-prop="text" maxlength="500" placeholder="Type a caption">'+esc(o.text)+'</textarea><select data-prop="font">'+options(fontNames,o.font)+'</select><div class="row fill">'+btn('bold',o.bold?'Regular':'Bold','','soft')+btn('shadow',o.shadow?'No shadow':'Shadow','','soft')+'</div></div>'+'<div class="row fill">'+btn('textOutline','Outline','','soft')+btn('label','Highlight','','soft')+'</div>'+range(o,'h','Text size',18,1100)+colorUI(o.color)
 }else s=colorUI(o.color)
 s+='<h3>Transform</h3>'+range(o,'angle','Rotation',-180,180)+range(o,'alpha','Opacity')+range(o,'w','Width',35,Math.max(1500,o.w,P.n*1000))+(o.kind=='text'?'':range(o,'h','Height',35,1900))+'<div class="row fill">'+btn('back','Backward','','soft')+btn('front','Forward','','soft')+'</div><div class="row fill">'+btn('lock','','lock','soft')+btn('copy','','copy','soft')+btn('delete','','trash','soft')+'</div>'
 panel.innerHTML=s
 }
 function openTab(t){tab=t;document.body.classList.remove('closed');sidePanel();layout(true)}
 function collapse(){document.body.classList.add('closed');$$('nav button').forEach(b=>b.classList.remove('active'));layout(true)}
-function clear(){sel=null;if(tab=='Edit'){tab='Templates';if(mobile())collapse();sidePanel()}if(tab=='Layers')sidePanel();quick();selection()}
+function clear(){stopMotion();sel=null;if(tab=='Edit'){tab='Templates';if(mobile())collapse();sidePanel()}if(tab=='Layers')sidePanel();quick();selection()}
 panel.oninput=e=>{
 let k=e.target.dataset.prop;if(!k)return
 let v=['color','text','bg'].includes(k)?e.target.value:Number(e.target.value),o=k=='bg'?P:get();if(!o)return
 o[k]=v;if(e.target.type=='range')e.target.previousElementSibling.textContent=v
 paint()
 }
-panel.onchange=e=>{if(e.target.dataset.prop)commit()}
+panel.onchange=e=>{
+ const k=e.target.dataset.prop,o=get();
+ if(!k)return
+ if(o&&isClip(o.src)&&['trim','end','speed'].includes(k)){
+  stopMotion();o.end=Math.max((o.trim||0)+1,o.end||Math.round(media[o.src].duration*10));
+  e.target.value=o[k];e.target.previousElementSibling.textContent=o[k];
+  media[o.src].addEventListener('seeked',()=>paint(),{once:true});media[o.src].currentTime=clipStart(o)
+ }
+ commit()
+}
 
 function hit(x,y){
 for(let o of [...P.layers].reverse()){
@@ -165,19 +165,19 @@ let now=performance.now()
 if(lastSel==sel&&now-lastTap<420){if(d.o.kind=='photo')pick('replace');else openTab('Edit');lastTap=0}
 else{lastTap=now;lastSel=sel;if(!mobile()||panelOpen()&&tab=='Edit')openTab('Edit')}
 }
-scrollBox.addEventListener('scroll',()=>{if(!drag&&sw*P.n>stage.clientWidth)page=clamp(Math.floor((scrollBox.scrollLeft+stage.clientWidth/2-board.offsetLeft)/sw),0,P.n-1)})
+scrollBox.addEventListener('scroll',()=>{if(sw*P.n>stage.clientWidth)page=clamp(Math.floor((scrollBox.scrollLeft+stage.clientWidth/2-board.offsetLeft)/sw),0,P.n-1)})
 stage.onpointerup=endDrag;stage.onpointercancel=endDrag
 function setZoom(v){zoom=v?clamp(v,4,200):0;layout()}
 stage.addEventListener('wheel',e=>{if(e.ctrlKey||e.metaKey){e.preventDefault();setZoom(sw/10.8*(e.deltaY>0?.85:1.15))}else if(Math.abs(e.deltaY)>Math.abs(e.deltaX)&&scrollBox.scrollWidth>stage.clientWidth&&scrollBox.scrollHeight<=stage.clientHeight){e.preventDefault();scrollBox.scrollLeft+=e.deltaY}},{passive:false})
 function add(o,edit=false){P.layers.push(o);sel=o.id;pan=false;commit();if(edit){openTab('Edit');if(o.kind=='text')$('textarea')?.select()}else if(mobile())collapse();else if(tab=='Edit'||tab=='Layers')sidePanel();focusPage(page)}
 function photos(){return P.layers.filter(a=>a.kind=='photo'&&!a.locked&&!a.hidden).sort((a,b)=>a.x-b.x||a.y-b.y)}
-function replace(o,src){o.src=src;o.px=o.py=0;o.zoom=100}
+function replace(o,src){delete o.trim;delete o.end;delete o.speed;o.src=src;o.px=o.py=0;o.zoom=100}
 function applyTemplate(i){
 let a=photos().map(o=>o.src).filter(id=>String(id).startsWith('u'))
 let old=P;P=design(i,old.ratio);if(i==-1)a=[];if(a.length){P.name=old.name;photos().forEach((o,j)=>replace(o,a[j%a.length]))}
 sel=null;page=0;zoom=0;pan=false;tab='Templates';if(mobile())collapse();commit(true,true)
 }
-function pick(m){mode=m;let u=$('#upload');u.multiple=m!='replace';u.value='';u.click()}
+function pick(m){mode=m;let u=$('#upload');u.multiple=['fill','add','new','auto'].includes(m);u.value='';u.click()}
 function imageBlob(c,mime='image/jpeg',quality=.96){return new Promise((yes,no)=>c.toBlob(b=>b?yes(b):no(new Error('Image could not be encoded')),mime,quality))}
 async function importPhotos(files,how){
 if(busy)return
@@ -196,6 +196,9 @@ try{await data('put',id,blob)}catch{status(false)}
 }catch{fails++}finally{URL.revokeObjectURL(src)}
 }
 if(!ids.length){toast('Could not open the photos. Try JPG, PNG or WebP.');return}
+if(how==='auto'){await save();$('#toast').hidden=true;arrangeDialog(ids);return}
+if(how==='new'){openNew('New design');target=null;how='fill'}
+if(['wide','feed','portrait'].includes(how)){newSingle(ids[0],how);return}
 let slots=photos()
 if(how=='replace'&&target?.kind=='photo'&&!target.locked){replace(target,ids.shift());sel=target.id}
 if(how=='fill'&&slots.length){
@@ -237,7 +240,7 @@ modal('Carousel preview','<div id="view" style="width:min(100%,'+Math.floor(inne
 let v=$('#view')
 for(let i=0;i<P.n;i++)v.append(render(can(),P,i,Math.min(P.n>10?540:900,1080)))
 v.onscroll=()=>{let k=Math.round(v.scrollLeft/v.clientWidth);$('#count').textContent=(k+1)+' / '+P.n;$('[data-act=prev]').disabled=k==0;$('[data-act=next]').disabled=k==P.n-1}
-v.scrollLeft=j*v.clientWidth;v.onscroll()
+v.scrollLeft=j*v.clientWidth;v.onscroll();if(clipLayers().length){v.insertAdjacentHTML('afterend',btn('playClip','Play','video','wide soft'));playClips()}
 }
 function exportModal(){
 modal('Export carousel','<p>'+P.n+' slide'+(P.n==1?'':'s')+' · 1080 × '+heights[P.ratio]+' px each · No watermark</p><div class="stack"><select id="format" aria-label="Image format"><option value="jpeg">JPG · High quality</option><option value="png">PNG · Lossless</option></select><select id="extent" aria-label="Slides">'+(P.n>1?'<option value="all">All slides in order (.zip)</option>':'')+Array.from({length:P.n},(_,j)=>'<option value="'+j+'">Slide '+num(j)+'</option>').join('')+(P.n>1&&P.n<=12?'<option value="strip">Full panorama · '+P.n*1080+' px wide</option>':'')+'</select>'+btn('download','Download','download','primary wide')+(navigator.canShare?btn('share','Share images','upload','outline wide'):'')+'<p id="progress"></p></div>')
@@ -279,23 +282,41 @@ finally{buttons.forEach(b=>b.disabled=false)}
 }
 
 async function saveProject(){
-let photos={}
-for(let id of new Set(P.layers.filter(o=>o.kind=='photo'&&String(o.src).startsWith('u')).map(o=>o.src))){if(media[id])photos[id]=media[id].toDataURL('image/png')}
+const photos={}
+try{
+for(const id of new Set(P.layers.filter(o=>o.kind==='photo'&&String(o.src).startsWith('u')).map(o=>o.src))){
+const blob=await data('get',id)
+if(!blob)throw Error('A source file is missing')
+photos[id]=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob)})
+}
 download(new Blob([JSON.stringify({fliq:1,project:P,photos})],{type:'application/json'}),nameBase()+'.fliq')
+}catch(e){toast('Project could not be saved. Check storage.')}
 }
 $('#loadfile').onchange=async e=>{
 try{
 let raw=JSON.parse(await e.target.files[0].text()),p=raw.project
-if(raw.fliq!==1||!Array.isArray(p.layers)||p.layers.length>600||!Number.isInteger(p.n)||p.n<1||p.n>20||!Number.isInteger(p.ratio)||!ratios[p.ratio]||!/^#[\da-f]{6}$/i.test(p.bg)||typeof p.name!='string')throw Error()
-let map={}
+if(typeof p.name!=='string'||p.name.length>255||typeof p.bg!=='string'||raw.fliq!==1||!Array.isArray(p.layers)||p.layers.length>600||!Number.isInteger(p.n)||p.n<1||p.n>20||!Number.isInteger(p.ratio)||!ratios[p.ratio]||!/^#[\da-f]{6}$/i.test(p.bg)||typeof p.name!='string')throw Error()
+p={name:p.name,layers:p.layers,n:p.n,ratio:p.ratio,bg:p.bg,template:Number.isInteger(p.template)?p.template:-1}
+let map=Object.create(null)
 for(let o of p.layers){
 if(!['text','element','photo'].includes(o.kind)||!['x','y','w','h','angle','alpha'].every(k=>Number.isFinite(o[k])&&Math.abs(o[k])<100000)||o.w<=0||o.h<=0)throw Error()
 for(let [k,v] of Object.entries(o))if(!['boolean','number','string'].includes(typeof v)||typeof v=='string'&&k!='text'&&!/^[a-zA-Z0-9# -]{0,80}$/.test(v))throw Error()
-if(o.kind=='text'&&typeof o.text!='string')throw Error();if(o.kind=='photo'&&(!Object.hasOwn(looks,o.look)||!['px','py','zoom','radius','border','light','sat','contrast'].every(k=>Number.isFinite(o[k])&&Math.abs(o[k])<=5000)||o.zoom<=0||o.radius<0))throw Error()
+if(o.kind!=='text'&&Object.hasOwn(o,'text'))throw Error()
+if(o.kind=='text'&&(typeof o.text!='string'||o.text.length>20000))throw Error();if(o.kind=='photo'&&(!Object.hasOwn(looks,o.look)||!['px','py','zoom','radius','border','light','sat','contrast'].every(k=>Number.isFinite(o[k])&&Math.abs(o[k])<=5000)||o.zoom<=0||o.radius<0))throw Error()
 o.id=nextId++
 if(o.kind=='photo'){
 if(Number.isInteger(o.src)&&o.src>=0&&o.src<15)continue
 let src=raw.photos[o.src]
+if(typeof src!=='string'||typeof o.src!=='string'||!/^u[a-zA-Z0-9-]+$/.test(o.src))throw Error()
+if(/^data:video\/(mp4|webm|quicktime|3gpp|x-m4v);base64,/.test(src)){
+ if(!map[o.src]){
+  const type=src.slice(5,src.indexOf(';')),binary=atob(src.split(',')[1]),bytes=new Uint8Array(binary.length)
+  for(let j=0;j<bytes.length;j++)bytes[j]=binary.charCodeAt(j)
+  const clip=new Blob([bytes],{type}),id='u'+crypto.randomUUID()
+  await videoAsset(clip,id);await data('put',id,clip);uploads.push(id);map[o.src]=id
+ }
+ o.src=map[o.src];continue
+}
 if(!/^data:image\/(png|jpeg|webp);base64,/.test(src))throw Error()
 if(!map[o.src]){
 let im=await loadImage(src),c=can();c.width=im.width;c.height=im.height;c.getContext('2d').drawImage(im,0,0);let id='u'+crypto.randomUUID();map[o.src]=id;media[id]=c;uploads.push(id);try{await data('put',id,await imageBlob(c,'image/png'))}catch{}
@@ -307,20 +328,24 @@ P=p;page=0;zoom=0;sel=null;commit(true,true);toast('Project opened')
 function act(action,el){
 let [a,b]=action.split(':'),i=Number(b),o=get()
 menu.hidden=true
+if(animating&&a!=='playClip')stopMotion()
+if(studioAction(a,b,i,o,el))return
 if(tabs.includes(a)){if(tab==a&&panelOpen())collapse();else openTab(a);return}
 switch(a){
-case 'file':popup(el,btn('rename','Rename','edit')+btn('blank','New blank project','plus')+btn('saveProject','Download project','download')+btn('openProject','Open project','upload')+btn('help','How to use FLIQ','help'));break
+case 'textOutline':o.outline=!o.outline;commit();break
+case 'label':o.label=o.label?'':'#23232a';commit();break
+case 'file':popup(el,btn('shuffle','Shuffle photos','shuffle')+btn('studio','Studio home','templates')+btn('projects','My projects','layers')+btn('rename','Rename','edit')+btn('blank','New blank project','plus')+btn('saveProject','Download project','download')+btn('openProject','Open project','upload')+btn('help','How to use FLIQ','help'));break
 case 'saveProject':saveProject();break
 case 'openProject':$('#loadfile').value='';$('#loadfile').click();break
 case 'rename':modal('Rename project','<input id="newName" maxlength="65" value="'+esc(P.name)+'"><div class="row">'+btn('dismiss','Cancel')+btn('saveName','Save','','primary')+'</div>');$('#newName').select();break
 case 'saveName':P.name=$('#newName').value.trim()||P.name;dialog.close();commit();break
 case 'blank':applyTemplate(-1);openTab('Photos');break
-case 'help':modal('Using FLIQ','<p><b>Start with a template</b> or create a blank project from the project menu. Use Add photos to fill frames from left to right. Extra pictures go on new slides, up to 20.</p><p><b>Tap a photo</b> to select it, then Adjust to crop and filter. Double-tap to replace it. Drag a corner to resize, or drag the photo across a slide boundary.</p><p><b>On a phone</b>, swipe on an unselected photo to scroll, or switch to the hand tool. The slide menu lets you jump to any slide.</p><p><b>Preview</b> your swipe, then export numbered images. Unzip them and select in order on Instagram.</p><p>Auto-save keeps one project in this browser. Download a project file before clearing browser storage or switching devices.</p>'+btn('dismiss','Got it','','primary wide'));break
+case 'help':modal('Using FLIQ','<p><b>Start with a template</b> or create a blank project from the project menu. Use Add photos to fill frames from left to right. Extra pictures go on new slides, up to 20.</p><p><b>Tap a photo</b> to select it, then Adjust to crop and filter. Double-tap to replace it. Drag a corner to resize, or drag the photo across a slide boundary.</p><p><b>On a phone</b>, swipe on an unselected photo to scroll, or switch to the hand tool. The slide menu lets you jump to any slide.</p><p><b>Preview</b> your swipe, then export numbered images. Unzip them and select in order on Instagram.</p><p>Auto-save keeps one project in this browser. Download a project file before clearing browser storage or switching devices.</p>'+btn('diagnostics','Check this device','adjust','wide outline')+btn('dismiss','Got it','','primary wide'));break
 case 'undo':case 'redo':undo(a=='redo');break
 case 'dismiss':dialog.close();break
 case 'preview':preview();break
 case 'next':case 'prev':$('#view').scrollBy({left:$('#view').clientWidth*(a=='prev'?-1:1),behavior:'smooth'});break
-case 'export':exportModal();break
+case 'export':exportModal();exportExtras();break
 case 'download':case 'share':exportFiles(a=='share');break
 case 'guides':guides=!guides;el.classList.toggle('on',guides);build();break
 case 'ratio':popup(el,ratios.map((r,j)=>btn('aspect:'+j,r,j==P.ratio?'check':'portrait',j==P.ratio?'active':'')).join(''));break
@@ -348,7 +373,7 @@ case 'pan':case 'pointer':pan=a=='pan';quick();selection();break
 case 'collapse':collapse();break
 case 'clear':clear();break
 case 'Edit':if(o)openTab('Edit');break
-case 'cat':category=b;$$('.chip').forEach(c=>c.classList.toggle('active',c.textContent==b));tplList();break
+case 'cat':category=b;limit=18;$$('.chip').forEach(c=>c.classList.toggle('active',c.textContent==b));tplList();break
 case 'resetSearch':query='';category='All';sidePanel();break
 case 'template':applyTemplate(i);break
 case 'replace':case 'fill':case 'addPhoto':pick(a=='addPhoto'?'add':a);break
@@ -393,11 +418,10 @@ try{
 db=await openDB();let item=await data('get','current')
 if(item){
 P=item.P;uploads=item.uploads;nextId=Math.max(1,...P.layers.map(x=>x.id))+1
-for(let id of uploads){let blob=await data('get',id);if(blob){let url=URL.createObjectURL(blob);media[id]=await loadImage(url);URL.revokeObjectURL(url)}}
+for(let id of uploads){try{let blob=await data('get',id);if(blob)await loadAsset(id,blob)}catch{toast('A saved file could not be loaded.')}}
 }
 }catch{status(false)}
 if(!P)P=design(0)
-ready=true;snapshot=JSON.stringify(P);refresh(true,true)
+ready=true;snapshot=JSON.stringify(P);refresh(true,true);startStudio()
 new ResizeObserver(()=>layout(true)).observe(stage)
 }
-init().catch(e=>{console.error(e);toast('Could not start FLIQ. Reload the page to retry.')})

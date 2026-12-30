@@ -1,4 +1,4 @@
-package com.raghavendra.fliq;
+package com.raghavendra.fliq.studio;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
@@ -64,19 +64,21 @@ public final class StudioActivity extends Activity {
                 String path = url.getPath();
                 if ("https".equals(url.getScheme()) && HOST.equals(url.getAuthority())
                         && "GET".equals(r.getMethod()) && path != null
-                        && path.matches("/(index[.]html|[a-z]+[.]js|style[.]css|fonts/[A-Za-z0-9_]+[.]ttf|img/[a-z]+[.]png)")) {
-                    String mime = path.endsWith(".js") ? "application/javascript" :
+                        && path.matches("/(index[.]html|[a-z]+[.]js|style[.]css|fonts/[A-Za-z0-9_]+[.]ttf|img/[a-z]+[.]png|vendor/(vision_bundle[.]mjs|mux[.]js|portrait[.]tflite|wasm/vision_wasm_(nosimd_)?internal[.](js|wasm)))")) {
+                    String mime = (path.endsWith(".js") || path.endsWith(".mjs")) ? "application/javascript" :
+                            path.endsWith(".wasm") ? "application/wasm" :
+                            path.endsWith(".tflite") ? "application/octet-stream" :
                             path.endsWith(".css") ? "text/css" :
                             path.endsWith(".ttf") ? "font/ttf" :
                             path.endsWith(".png") ? "image/png" : "text/html";
                     try {
                         InputStream stream = getAssets().open(path.substring(1));
                         Map<String,String> headers = new HashMap<>();
-                        headers.put("Content-Security-Policy", "default-src 'none'; script-src 'self'; "
+                        headers.put("Content-Security-Policy", "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' blob:; media-src blob: data:; "
                                 + "style-src 'self' 'unsafe-inline'; font-src 'self'; "
                                 + "img-src 'self' data: blob:; base-uri 'none'; form-action 'none'; frame-src 'none'");
                         headers.put("X-Content-Type-Options", "nosniff");
-                        boolean binary = mime.startsWith("image/") || mime.startsWith("font/");
+                        boolean binary = mime.startsWith("image/") || mime.startsWith("font/") || mime.equals("application/wasm") || mime.equals("application/octet-stream");
                         return new WebResourceResponse(mime, binary ? null : "UTF-8", 200, "OK", headers, stream);
                     } catch (IOException ignored) { }
                 }
@@ -89,12 +91,13 @@ public final class StudioActivity extends Activity {
                 if (selection != null) selection.onReceiveValue(null);
                 selection = callback;
                 multiple = params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE;
-                boolean image = multiple;
+                boolean image = false, video = false;
                 for (String type : params.getAcceptTypes()) {
                     if (type != null && type.startsWith("image/")) image = true;
+                    if (type != null && type.startsWith("video/")) video = true;
                 }
-                if (image && Build.VERSION.SDK_INT >= 33) {
-                    Intent picker = new Intent(MediaStore.ACTION_PICK_IMAGES).setType("image/*");
+                if ((image || video) && Build.VERSION.SDK_INT >= 33) {
+                    Intent picker = new Intent(MediaStore.ACTION_PICK_IMAGES).setType(video ? "video/*" : "image/*");
                     if (multiple) picker.putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX,
                             Math.min(40, MediaStore.getPickImagesMaxLimit()));
                     try {
@@ -104,7 +107,7 @@ public final class StudioActivity extends Activity {
                 }
                 Intent open = new Intent(Intent.ACTION_OPEN_DOCUMENT)
                         .addCategory(Intent.CATEGORY_OPENABLE)
-                        .setType(image ? "image/*" : "*/*")
+                        .setType(video ? "video/*" : image ? "image/*" : "*/*")
                         .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, multiple)
                         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                 try {

@@ -1,46 +1,44 @@
-# FLIQ
+# FLIQ Studio 2.0
 
-FLIQ is a browser-based photo editor for swipeable carousels, panoramas and collages. It renders each slide on a canvas, with no subscription check or watermark.
+A local photo, collage and carousel editor. The Android build includes its editor, fonts, sample images, portrait model and video tools. No account, subscription, watermark or internet permission is required.
 
-## Run locally
+## Android and migration
 
-Serve the dist folder with a static HTTP server.
-
-```sh
-python3 -m http.server 8080 --directory dist
-```
-
-Open http://localhost:8080. On Windows, use `py` instead of `python3`. For a hosted deployment, publish the contents of `dist/` on an HTTPS static web host. No build step or API key is needed.
+Use Android 10 or later with a current Android System WebView. Studio has a new app ID (`com.raghavendra.fliq.studio`) and signing identity. It installs alongside FLIQ 1.0. To bring a project across, tap the title in 1.0, choose **Download project**, then **Open project** in Studio and select the saved `.fliq` file. Keep the original app until you have verified your drafts. A backup contains the active design and imported media used in its layers. It does not transfer every saved copy, unused upload or favorite.
 
 ## Editing
 
-1. Pick one of 27 templates or create a blank project from the title menu. For an adjustable grid, choose **Grid → Make your own grid**.
-2. Use **Add photos** to fill frames from left to right. Extra photos go on new slides, up to 20. Check for unused sample frames before export.
-3. Tap a layer to select it. Drag it across boundaries, resize from a corner, or open **Adjust** for crop, color, rotation and filters. Double-tap a photo to replace it. On a phone, swipe an unselected photo to scroll.
-4. Use **Preview** to check individual slides. Export one JPG or PNG, a ZIP of numbered slides, or one continuous image for up to 12 slides. Unzip first and select images in numeric order in Instagram.
+Tap the orange FLIQ logo to reopen Studio home.
 
-## Project data
+- **Auto layout from photos** keeps the selected order. Choose 1–40 pictures and adjust the number of slides, spacing, aspect ratio and paper color. It chooses a sequence of grids that reduces cropping. The suggested paper color is sampled from your pictures. Each frame stays editable.
+- **Templates** includes 27 original designs and 216 variants from 18 themes × 12 layout sequences. Search, filter or tap a heart to save a favorite. Add photos fills frames in order. Check for unused sample frames before export.
+- **AI portrait** opens Cutout. The local MediaPipe selfie segmenter estimates masks for a person, hair and clothing. Try Lens blur, Color pop, Studio background, Hair tint and Outfit tint. Hold the original to compare. Apply, add a new layer or save the processed image as a PNG. Cutouts preserve transparency. For a person-aware crop, select a photo and choose **Adjust → AI · Center person**. Check fine hair, fingers, clothing and group portraits before sharing.
+- **Photo treatments** include Golden hour, Instant film, Disposable, Flash, Auto light, Noir, Soft glow and Dusk. These use image processing. They are independent of the segmentation model.
+- **Layers** support movement across slide boundaries, rotation, cropping, frames, shape masks, text outlines and highlights. Elements includes eight emoji packs. Their appearance depends on the device font.
+- **Video** adds silent layers with trim, speed and looping preview. Try short H.264 MP4 files up to 80 MB each. Copies of one source share playback. Use distinct imports for independent timing.
+- **Feed grid** splits one picture into three columns and 1–4 rows. Choose square, 3:4 or 4:5 tiles. Adjust the crop and post the numbered tiles starting at 01, the bottom right. Pinned posts and profile cropping may change the result.
+- **My projects** saves local copies. Auto-save stores the current design in IndexedDB. Download backups before clearing app data or switching devices. Large projects can run into memory or storage limits.
 
-One active project and imported photos are retained in IndexedDB in the current browser profile. Clearing site data removes them. Download an editable `.fliq` backup from the title menu before changing projects or devices. Backups include imported photos used on the canvas. There is no cloud sync. Photos may be downscaled for memory use. Try JPG, PNG or WebP if a camera format is unsupported.
+## Export
 
-## Implementation
+- Choose JPG or PNG for numbered slides, a single still or a panorama of up to 12 slides. A carousel can have up to 20 slides at 1080 px per slide. Videos become stills in these exports.
+- Motion export offers one slide, a continuous swipe or a slideshow, 1–30 seconds at 720 or 1080 px wide. The WebCodecs path writes silent H.264 MP4 at 24 fps. Real-time recording can fall back to WebM and frame rate depends on the device. Keep Studio open during rendering.
+- Android saves images to `Pictures/FLIQ`, videos to `Movies/FLIQ`, and ZIP and project files to `Download/FLIQ`. The Android share sheet opens when you request sharing.
 
-- `dist/art.js` defines layouts, coordinates and rendering.
-- `dist/app.js` manages gestures, layers, history, persistence, import and export.
-- `dist/ui.js` contains icons, navigation and dialog helpers.
-- `dist/style.css` adapts the workspace for desktop and phone screens.
+## Local web build
 
-Run `node tests/check.cjs` with Node.js 20+ for layout and ZIP checks.
+Run the asset step before serving or publishing `dist/`. It downloads pinned model, WASM and muxer dependencies, checks their SHA-256 digests and caches them. Use Linux with bash, curl, tar and coreutils.
 
-Sample photos are AI-generated examples. Font license files are in `dist/fonts/`. FLIQ is an independent implementation. It does not include SCRL source code or premium template files.
+```sh
+bash scripts/vendor.sh
+python3 -m http.server 8080 --directory dist
+```
 
-## FLIQ for Android
+Open http://localhost:8080. Use HTTPS for remote hosting. Serve .mjs as JavaScript and .wasm as application/wasm. No API key is required.
 
-The Android app bundles the editor, fonts, templates and sample photos in the APK. Use Android 10 or later and a current Android System WebView. It requests no internet or broad storage permission. The system picker provides selected pictures, and MediaStore saves results to Pictures/FLIQ. Projects and ZIP exports go to Download/FLIQ. The share sheet opens only when you choose **Save & share**.
+## Android build and tests
 
-### Build
-
-On Linux, install JDK 21, Node.js 20+, OpenSSL, zip, unzip, Android SDK Platform 35 and Build Tools 35.0.0. Set ANDROID_HOME to your SDK directory and run these commands from the repository root.
+Install JDK 21, Node.js 20+, OpenSSL, zip, unzip, Android SDK Platform 35 and Build Tools 35.0.0 on Linux. Set ANDROID_HOME to the SDK. The build runs the asset step above, stages the editor, compiles the Java shell, signs the APK and verifies it.
 
 ```sh
 node tests/check.cjs
@@ -48,14 +46,26 @@ node tests/android.cjs
 bash android/build.sh
 ```
 
-The script stages the web editor into APK assets, compiles the Android shell and signs and verifies `android/out/FLIQ-1.0.apk`. A first build generates a signing key under `~/.local/share/fliq-signing`. To use another directory, set FLIQ_KEY_DIR to an absolute private path. Keep those files private and backed up. A build signed with a different key cannot update the installed app in place. Export a .fliq backup before uninstalling.
+Output is `android/out/FLIQ-2.0.apk`. The first build creates a private signing key under `~/.local/share/fliq-studio-signing`. Set FLIQ_KEY_DIR to an absolute private directory to use a different location. Back up the key and password securely outside this repository. Updates require the same signing identity.
 
-### Device smoke test
+For browser integration tests after building, install Playwright and ffmpeg with libx264, then supply a path to an H.264-capable Chromium.
 
-- Start in airplane mode and confirm the template gallery and canvas load.
-- Choose photos with the system picker, replace one frame and relaunch to confirm draft recovery.
-- Export a three-slide JPG carousel and check Pictures/FLIQ for three numbered files. Repeat with PNG and preview a shared carousel.
-- Download a ZIP and an editable project. Reopen the project through the title menu.
-- Check the keyboard while editing text, screen rotation and back navigation.
+```sh
+npm install --no-save --package-lock=false playwright
+CHROME_BIN=/path/to/chrome node tests/studio.cjs
+```
 
-The Node.js Android test uses a mock JavaScript bridge. Hardware and Android system interactions require a device or emulator.
+The test uses staged Android assets, a local test server and a mock native bridge. It checks template selection, portrait inference, cutout alpha, PNG, numbered slides, grid tiles, saved projects, MP4, backup restore, auto layout and the MediaRecorder fallback. It writes examples to a temporary directory.
+
+### Physical device checklist
+
+1. Launch in airplane mode. Go to **Studio home → Help → Check this device** to check draft storage, PNG rendering, segmentation and video encoder support.
+2. Pick photos and video through Android, adjust framing, trim the video, rotate the screen and test the keyboard and back button.
+3. Relaunch and check the draft. Export and reopen a .fliq backup.
+4. Inspect the actual files in Gallery, Movies and Downloads. Test the share sheet with a multi-photo carousel and a video.
+
+The browser test and built-in checks do not verify Android picker, MediaStore or share sheet behavior on physical hardware.
+
+## Credits
+
+FLIQ is an independent implementation with original templates and AI-generated sample photos. Font licenses are in `dist/fonts/`. The asset script bundles MediaPipe Tasks Vision and the selfie multiclass model from Google, plus mp4-muxer. Runtime license files are included in the generated vendor directory. No SCRL source code or paid template assets are included.

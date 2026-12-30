@@ -20,6 +20,7 @@ const covers=[
 ['Amalfi Coast','Travel'],['City Muse','Minimal'],['Film Roll','Film'],['Alpine Air','Travel'],['Sunset Club','Film'],['Slow Mornings','Minimal'],['Postcards','Travel'],['After Hours','Film'],['Open Roads','Travel'],['Contact Sheet','Grid'],['Clean Duo','Minimal'],['Four Corners','Grid'],['Horizons','Travel'],['Photo Booth','Film'],['White Space','Minimal'],['Mosaic','Grid'],['Full Bleed','Minimal'],['Panorama','Travel'],['Lemon Season','Travel'],['Double Take','Grid'],['Palm Springs','Film'],['Analog Days','Film'],['Gallery Wall','Minimal'],['On The Road','Travel'],['Checkerboard','Grid'],['Travel Notes','Travel'],['Double Print','Film']
 ]
 function design(i,ratio=0){
+if (i>=27) return editorialDesign(i,ratio)
 let L=[],bg='#faf6eb',n=3,name=covers[i]?.[0]||'Untitled'
 const add=(...a)=>L.push(...a), f=(p,s,opt)=>photo(s,p*1000,0,1000,1250,opt), each=fn=>{for(let j=0;j<3;j++)fn(j*1000,j)}, ink='#21201c'
 switch(i){
@@ -77,7 +78,12 @@ let b=o.polaroid?w*.05:o.border, gap=o.polaroid?h*.15:0
 if(o.torn){c.save();c.translate(-13,0);rag(c,w+26,h);c.fillStyle='#fff9ea';c.fill();c.restore();rag(c,w,h);c.clip()}
 if(b||o.shadow){c.fillStyle=o.frame||'#fffdf6';if(o.shadow){c.shadowColor='#0006';c.shadowBlur=c.getTransform().a*22;c.shadowOffsetY=8*c.getTransform().a}c.fillRect(0,0,w,h);c.shadowColor='transparent'}
 let W=Math.max(1,w-2*b),Y=Math.max(1,h-2*b-gap)
-c.translate(b,b);c.beginPath();c.roundRect(0,0,W,Y,o.circle?Math.max(W,Y):o.radius);c.clip()
+c.translate(b,b);c.beginPath();
+if(o.mask===1)c.ellipse(W/2,Y/2,W/2,Y/2,0,0,Math.PI*2)
+else if(o.mask===2){c.moveTo(0,Y);c.lineTo(0,W/2);c.bezierCurveTo(0,-W/6,W,-W/6,W,W/2);c.lineTo(W,Y);c.closePath()}
+else if(o.mask===3){c.moveTo(W*.5,Y*.95);c.bezierCurveTo(-.5*W,.23*Y,W*.25,-.23*Y,.5*W,.2*Y);c.bezierCurveTo(.75*W,-.23*Y,1.5*W,.23*Y,.5*W,.95*Y)}
+else if(o.mask===4){c.moveTo(.5*W,0);c.lineTo(W,Y*.5);c.lineTo(W*.5,Y);c.lineTo(0,Y*.5);c.closePath()}
+else if(c.roundRect)c.roundRect(0,0,W,Y,o.radius);else c.rect(0,0,W,Y);c.clip()
 let scale=Math.max(W/im.width,Y/im.height)*o.zoom/100,iw=im.width*scale,ih=im.height*scale
 let filter=[looks[o.look],o.light!=100?'brightness('+o.light+'%)':'',o.sat!=100?'saturate('+o.sat+'%)':'',o.contrast!=100?'contrast('+o.contrast+'%)':''].filter(Boolean).join(' ')
 if(filter)c.filter=filter
@@ -112,12 +118,13 @@ let lines=o.text.split('\n'),sz=h/lines.length;c.textAlign='center';c.fillStyle=
 c.font=(o.bold?'bold ':'')+sz+'px '+fonts[o.font]+', sans-serif'
 let max=Math.max(...lines.map(l=>c.measureText(l).width),1);if(max>w)c.scale(w/max,1)
 if(o.shadow){c.shadowColor='#0008';c.shadowBlur=6;c.shadowOffsetY=3}
-lines.forEach((s,i)=>c.fillText(s,0,-h/2+sz*(i+.83)))
+if(o.label){c.fillStyle=o.label;c.fillRect(-max/2-12,-h/2,max+24,h);c.fillStyle=o.color}
+lines.forEach((s,i)=>{const baseline=-h/2+sz*(i+.83);if(o.outline){c.lineWidth=sz*.06;c.strokeStyle='#16161a';c.strokeText(s,0,baseline)}c.fillText(s,0,baseline)})
 }else{c.translate(-w/2,-h/2);if(o.kind=='photo')drawPhoto(c,o,w,h);else drawElement(c,o,w,h)}
 c.restore()
 }
-function render(canvas,p,index,width=1080,count=1){
-const h=Math.round(width*H(p)/1000)
+function render(canvas,p,index,width=1080,count=1,even=false){
+const h=even?Math.round(width*H(p)/2000)*2:Math.round(width*H(p)/1000)
 if(canvas.width!=width*count||canvas.height!=h){canvas.width=width*count;canvas.height=h}
 let c=canvas.getContext('2d');c.setTransform(1,0,0,1,0,0);c.fillStyle=p.bg;c.fillRect(0,0,canvas.width,h);c.setTransform(width/1000,0,0,h/H(p),-width*index,0)
 c.imageSmoothingQuality='high'

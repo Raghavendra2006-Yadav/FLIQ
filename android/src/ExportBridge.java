@@ -1,4 +1,4 @@
-package com.raghavendra.fliq;
+package com.raghavendra.fliq.studio;
 
 import android.app.Activity;
 import android.content.*;
@@ -20,7 +20,7 @@ public final class ExportBridge {
     private final ArrayList<Uri> images = new ArrayList<>();
     private Uri pending;
     private OutputStream stream;
-    private boolean picture;
+    private boolean picture, video;
     private long remaining;
     private final long maxBytes = 300L * 1024 * 1024;
 
@@ -38,6 +38,8 @@ public final class ExportBridge {
         if (stream != null || size <= 0 || size > maxBytes || type == null || name == null) return false;
         String extension;
         switch (type) {
+            case "video/mp4": extension = ".mp4"; break;
+            case "video/webm": extension = ".webm"; break;
             case "image/jpeg": extension = ".jpg"; break;
             case "image/png": extension = ".png"; break;
             case "application/zip": extension = ".zip"; break;
@@ -50,8 +52,9 @@ public final class ExportBridge {
         if (stem.length() > 68) stem = stem.substring(stem.length()-68);
         if (stem.isEmpty()) stem = "FLIQ";
         picture = type.startsWith("image/");
-        String folder = picture ? Environment.DIRECTORY_PICTURES : Environment.DIRECTORY_DOWNLOADS;
-        Uri collection = picture ? MediaStore.Images.Media.EXTERNAL_CONTENT_URI :
+        video = type.startsWith("video/");
+        String folder = video ? Environment.DIRECTORY_MOVIES : picture ? Environment.DIRECTORY_PICTURES : Environment.DIRECTORY_DOWNLOADS;
+        Uri collection = video ? MediaStore.Video.Media.EXTERNAL_CONTENT_URI : picture ? MediaStore.Images.Media.EXTERNAL_CONTENT_URI :
                 MediaStore.Downloads.EXTERNAL_CONTENT_URI;
         try {
             ContentValues values = new ContentValues();
@@ -97,7 +100,7 @@ public final class ExportBridge {
             ContentValues done = new ContentValues();
             done.put(MediaColumns.IS_PENDING, 0);
             if (resolver.update(pending, done, null, null) < 1) throw new IOException("Cannot publish file");
-            if (picture && images.size() < 20) images.add(pending);
+            if ((picture || video) && images.size() < 20) images.add(pending);
             pending = null;
             return true;
         } catch (Exception problem) {
@@ -121,10 +124,11 @@ public final class ExportBridge {
     @JavascriptInterface public synchronized boolean share() {
         if (images.isEmpty()) return false;
         ArrayList<Uri> selected = new ArrayList<>(images);
+        boolean isVideo = video;
         activity.runOnUiThread(() -> {
             boolean multi = selected.size() > 1;
             Intent send = new Intent(multi ? Intent.ACTION_SEND_MULTIPLE : Intent.ACTION_SEND);
-            send.setType("image/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            send.setType(isVideo ? "video/*" : "image/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             ClipData clip = ClipData.newRawUri("FLIQ", selected.get(0));
             for (int i=1; i<selected.size(); i++) clip.addItem(new ClipData.Item(selected.get(i)));
             send.setClipData(clip);

@@ -6,3 +6,7 @@ android/out/
 *.p12
 *.pass
 local.properties
+
+.cache/
+dist/vendor/
+node_modules/
